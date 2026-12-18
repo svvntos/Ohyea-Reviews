@@ -1,0 +1,22 @@
+# Agent-readiness: Markdown on request, Link header, correct types.
+Options -MultiViews
+DirectoryIndex index.html
+
+AddType "text/markdown; charset=utf-8" .md
+AddType "text/plain; charset=utf-8" .txt
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Serve the Markdown twin of a page when an agent asks for text/markdown.
+  RewriteCond %{HTTP:Accept} text/markdown [NC]
+  RewriteRule ^(index\.html)?$ /index.md [L]
+  RewriteCond %{HTTP:Accept} text/markdown [NC]
+  RewriteRule ^(about|contact|terms)/?(index\.html)?$ /$1/index.md [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  SetEnvIf Request_URI "^/(index\.html|index\.md)?$" AGENT_HOME
+  Header always set Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\", </index.md>; rel=\"alternate\"; type=\"text/markdown\", </sitemap.xml>; rel=\"sitemap\"; type=\"application/xml\"" env=AGENT_HOME
+  # Responses differ by Accept, so caches must key on it.
+  Header merge Vary Accept
+</IfModule>
