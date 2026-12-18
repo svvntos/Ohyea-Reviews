@@ -3358,6 +3358,14 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <footer className="py-6 text-center font-mono text-[10px] uppercase tracking-widest text-stone-200 font-bold">
+        <a href="/about/" className="hover:text-[#EF4444]">About</a>
+        {" // "}
+        <a href="/contact/" className="hover:text-[#EF4444]">Contact</a>
+        {" // "}
+        <a href="/terms/" className="hover:text-[#EF4444]">Terms</a>
+      </footer>
     </div>
   );
 }
