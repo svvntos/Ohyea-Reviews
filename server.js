@@ -252,8 +252,7 @@ async function startServer() {
         process.env.OMDB_API_KEY ||
         process.env.OMDB_KEY ||
         process.env.OMDB ||
-        process.env.omdb ||
-        "c3648de3";
+        process.env.omdb;
 
       const requestedCategory = category ? category.toLowerCase() : null;
 
