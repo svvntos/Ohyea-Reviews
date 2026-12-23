@@ -4,10 +4,16 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 
+// Describes a failed request without its message, because the message can contain
+// the full web address, and our API key is part of that address.
+function describeFetchError(error) {
+  return [error?.name, error?.cause?.code].filter(Boolean).join(" ") || "Unknown error";
+}
+
 async function fetchFromRawg(query, apiKey) {
   try {
     const searchUrl = `https://api.rawg.io/api/games?key=${apiKey}&search=${encodeURIComponent(query)}&page_size=1`;
-    console.log("Fetching RAWG search:", searchUrl);
+    console.log("Fetching RAWG search for:", query);
     const searchRes = await fetch(searchUrl);
     if (!searchRes.ok) {
       console.warn("RAWG search failed status:", searchRes.status);
@@ -21,7 +27,7 @@ async function fetchFromRawg(query, apiKey) {
 
     const firstGame = searchData.results[0];
     const detailUrl = `https://api.rawg.io/api/games/${firstGame.id}?key=${apiKey}`;
-    console.log("Fetching RAWG details:", detailUrl);
+    console.log("Fetching RAWG details for game id:", firstGame.id);
     const detailRes = await fetch(detailUrl);
     // Use detail response if available, else fallback to search response
     const game = detailRes.ok ? await detailRes.json() : firstGame;
@@ -65,7 +71,7 @@ async function fetchFromRawg(query, apiKey) {
       imageUrl: game.background_image || firstGame.background_image || null,
     };
   } catch (error) {
-    console.error("Error fetching from RAWG:", error);
+    console.error("Error fetching from RAWG:", describeFetchError(error));
     return null;
   }
 }
@@ -101,7 +107,7 @@ async function fetchFromOmdb(query, apiKey) {
             : "movie",
     };
   } catch (error) {
-    console.error("Error fetching from OMDB:", error);
+    console.error("Error fetching from OMDB:", describeFetchError(error));
     return null;
   }
 }
