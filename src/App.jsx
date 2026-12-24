@@ -548,6 +548,11 @@ const getGameTheme = (gameTitle) => {
   };
 };
 
+// Shows the Desk (the editing tools) only while running "npm run dev".
+// The live site is static, so its edits and searches would go nowhere there.
+// This is tidiness, not access control: never rely on it to protect anything.
+const SHOW_DESK = import.meta.env.DEV;
+
 export default function App() {
   // Core Blog Data
   const [blogData, setBlogData] = useState(() => {
@@ -1572,7 +1577,7 @@ export default function App() {
 
         {/* ADMIN MANAGEMENT HUB (When active) */}
         <AnimatePresence>
-          {showAdmin && (
+          {SHOW_DESK && showAdmin && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
@@ -2238,7 +2243,7 @@ export default function App() {
                     className="grid grid-cols-1 gap-6"
                   >
                     {/* Instant review generator search bar (Only visible to admin) */}
-                    {showAdmin && (
+                    {SHOW_DESK && showAdmin && (
                       <div className="bg-[#FCF6E5] border-3 border-stone-950 rounded-3xl p-5 flex flex-col gap-4 shadow-[6px_6px_0px_0px_#09090b] hover:shadow-[6px_6px_0px_0px_#facc15] hover:border-yellow-400 text-stone-900 transition-all duration-300">
                         <span className="font-pressstart text-[8px] text-[#ef4444] block select-none uppercase tracking-widest">
                           AI Review Essay Generator (Admin Only)
@@ -2475,7 +2480,7 @@ export default function App() {
                                       />
                                       {rev.rating}
                                     </span>
-                                    {showAdmin && (
+                                    {SHOW_DESK && showAdmin && (
                                       <button
                                         onClick={(e) => {
                                           e.stopPropagation();
@@ -2592,7 +2597,7 @@ export default function App() {
                                       "{game.quickReview}"
                                     </p>
                                   </div>
-                                  {showAdmin && (
+                                  {SHOW_DESK && showAdmin && (
                                     <button
                                       onClick={(e) => {
                                         e.stopPropagation();
@@ -3133,7 +3138,7 @@ export default function App() {
                               )}
 
                               {/* DELETE BUTTON - ADMIN ONLY */}
-                              {showAdmin && (
+                              {SHOW_DESK && showAdmin && (
                                 <button
                                   onClick={() =>
                                     handleDeleteUpcomingItem(
@@ -3167,13 +3172,17 @@ export default function App() {
             <span>All Rights Reserved</span>
             <span>•</span>
             <span>{new Date().getFullYear()}</span>
-            <span>•</span>
-            <button
-              onClick={() => setShowAdmin(!showAdmin)}
-              className="text-[#D06F52] hover:text-[#b75d42] hover:underline cursor-pointer bg-transparent border-none p-0 font-bold font-mono text-[10px] uppercase ml-1"
-            >
-              [{showAdmin ? "Close Desk" : "Desk"}]
-            </button>
+            {SHOW_DESK && (
+              <>
+                <span>•</span>
+                <button
+                  onClick={() => setShowAdmin(!showAdmin)}
+                  className="text-[#D06F52] hover:text-[#b75d42] hover:underline cursor-pointer bg-transparent border-none p-0 font-bold font-mono text-[10px] uppercase ml-1"
+                >
+                  [{showAdmin ? "Close Desk" : "Desk"}]
+                </button>
+              </>
+            )}
           </div>
           <div className="text-[9px] text-stone-400">
             Powered by Gemini AI Search Grounding & Antigravity Core
