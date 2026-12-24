@@ -3128,7 +3128,11 @@ export default function App() {
                 if (currentList.length === 0) return null;
 
                 return (
-                  <div className="mt-4 border-t-2 border-stone-800 pt-6">
+                  <div
+                    className={
+                      SHOW_DEV_TOOLS ? "mt-4 border-t-2 border-stone-800 pt-6" : ""
+                    }
+                  >
                     <span className="font-mono text-xs font-bold text-stone-300 uppercase block mb-4 select-none">
                       My Live Upcoming List ({currentList.length})
                     </span>
@@ -3157,7 +3161,7 @@ export default function App() {
                         return (
                           <div
                             key={item.id}
-                            className={`bg-white text-stone-900 border-3 border-stone-950 rounded-2xl p-5 transition-all relative flex gap-4 ${rotationClass}`}
+                            className={`bg-white text-stone-900 border-3 border-stone-950 rounded-2xl p-5 transition-all relative flex flex-col sm:flex-row gap-4 ${rotationClass}`}
                             style={{
                               boxShadow: `4px 4px 0px 0px ${shadowColor}`,
                             }}
