@@ -1,3 +1,25 @@
+// Old poster links that stopped working, and the links that replaced them.
+const REPLACED_POSTERS = {
+  "https://image.tmdb.org/t/p/w500/or06mS0xyu7vYrBoR86RC76H35v.jpg":
+    "https://static.tvmaze.com/uploads/images/original_untouched/536/1340287.jpg",
+  "https://image.tmdb.org/t/p/w500/7sYv0MdfwcoK6yKkX2gAn0M9nU3.jpg":
+    "https://static.tvmaze.com/uploads/images/medium_portrait/552/1380557.jpg",
+  "https://image.tmdb.org/t/p/w500/49W6qd6jW6Y66mYvSOfv6Yp8bX1.jpg":
+    "https://static.tvmaze.com/uploads/images/medium_portrait/597/1493614.jpg",
+  "https://image.tmdb.org/t/p/w500/czemb67gpf6Yg9W0g7gcyS486bA.jpg":
+    "https://upload.wikimedia.org/wikipedia/en/7/7b/Dune_Part_Three_poster.jpg",
+};
+
+// Swaps dead poster links inside a visitor's saved data (the raw JSON text).
+// Returning visitors load that saved copy, so they would never see the new links.
+// Everything else they saved stays exactly as it was.
+export function replaceDeadPosters(savedJson) {
+  return Object.entries(REPLACED_POSTERS).reduce(
+    (json, [oldUrl, newUrl]) => json.replaceAll(oldUrl, newUrl),
+    savedJson,
+  );
+}
+
 export const INITIAL_BLOG_DATA = {
   currentlyPlaying: {
     title: "Ghost of Tsushima",

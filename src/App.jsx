@@ -16,7 +16,7 @@ import {
   MoreVertical,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { INITIAL_BLOG_DATA } from "./data/blogData";
+import { INITIAL_BLOG_DATA, replaceDeadPosters } from "./data/blogData";
 import { KoolAidMascot } from "./components/KoolAidMascot";
 
 const CHARACTERS =
@@ -560,7 +560,7 @@ export default function App() {
     let loadedData = INITIAL_BLOG_DATA;
     if (saved) {
       try {
-        const parsed = JSON.parse(saved);
+        const parsed = JSON.parse(replaceDeadPosters(saved));
         loadedData = {
           ...INITIAL_BLOG_DATA,
           ...parsed,
@@ -3186,6 +3186,17 @@ export default function App() {
           </div>
           <div className="text-[9px] text-stone-400">
             Powered by Gemini AI Search Grounding & Antigravity Core
+          </div>
+          <div className="text-[9px] text-stone-400">
+            TV posters from{" "}
+            <a
+              href="https://www.tvmaze.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline"
+            >
+              TVmaze
+            </a>
           </div>
         </footer>
       </div>
