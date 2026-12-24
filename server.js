@@ -4,10 +4,16 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 
+// Describes a failed request without its message, because the message can contain
+// the full web address, and our API key is part of that address.
+function describeFetchError(error) {
+  return [error?.name, error?.cause?.code].filter(Boolean).join(" ") || "Unknown error";
+}
+
 async function fetchFromRawg(query, apiKey) {
   try {
     const searchUrl = `https://api.rawg.io/api/games?key=${apiKey}&search=${encodeURIComponent(query)}&page_size=1`;
-    console.log("Fetching RAWG search:", searchUrl);
+    console.log("Fetching RAWG search for:", query);
     const searchRes = await fetch(searchUrl);
     if (!searchRes.ok) {
       console.warn("RAWG search failed status:", searchRes.status);
@@ -21,7 +27,7 @@ async function fetchFromRawg(query, apiKey) {
 
     const firstGame = searchData.results[0];
     const detailUrl = `https://api.rawg.io/api/games/${firstGame.id}?key=${apiKey}`;
-    console.log("Fetching RAWG details:", detailUrl);
+    console.log("Fetching RAWG details for game id:", firstGame.id);
     const detailRes = await fetch(detailUrl);
     // Use detail response if available, else fallback to search response
     const game = detailRes.ok ? await detailRes.json() : firstGame;
@@ -65,7 +71,7 @@ async function fetchFromRawg(query, apiKey) {
       imageUrl: game.background_image || firstGame.background_image || null,
     };
   } catch (error) {
-    console.error("Error fetching from RAWG:", error);
+    console.error("Error fetching from RAWG:", describeFetchError(error));
     return null;
   }
 }
@@ -101,7 +107,7 @@ async function fetchFromOmdb(query, apiKey) {
             : "movie",
     };
   } catch (error) {
-    console.error("Error fetching from OMDB:", error);
+    console.error("Error fetching from OMDB:", describeFetchError(error));
     return null;
   }
 }
@@ -122,107 +128,6 @@ async function startServer() {
         "User-Agent": "aistudio-build",
       },
     },
-  });
-
-  app.post("/api/generate-image", async (req, res) => {
-    try {
-      const { prompt } = req.body;
-      if (!prompt) {
-        return res.status(400).json({ error: "Prompt is required" });
-      }
-
-      console.log("Generating image and explanation for prompt:", prompt);
-      const [imageResponse, textResponse] = await Promise.all([
-        ai.models.generateContent({
-          model: "gemini-3.1-flash-lite-image",
-          contents: {
-            parts: [
-              {
-                text: prompt,
-              },
-            ],
-          },
-          config: {
-            imageConfig: {
-              aspectRatio: "1:1",
-              imageSize: "1K",
-            },
-          },
-        }),
-        ai.models.generateContent({
-          model: "gemini-3.1-flash-lite",
-          contents: {
-            parts: [
-              {
-                text: `Provide a short, 2 to 3 line definition or brief explanation of "${prompt}". Return only the text without any markup.`,
-              },
-            ],
-          },
-        }),
-      ]);
-
-      let imageUrl = null;
-      for (const part of imageResponse.candidates[0].content.parts) {
-        if (part.inlineData) {
-          const base64EncodeString = part.inlineData.data;
-          // It's usually safe to assume it will be an image types depending on response, image/png or jpeg
-          imageUrl = `data:${part.inlineData.mimeType || "image/png"};base64,${base64EncodeString}`;
-          break; // Stop at first image
-        }
-      }
-
-      if (imageUrl) {
-        res.json({ imageUrl, explanation: textResponse.text });
-      } else {
-        res.status(500).json({ error: "No image found in response" });
-      }
-    } catch (error) {
-      console.error("Image generation error:", error);
-      res
-        .status(500)
-        .json({ error: error.message || "Failed to generate image" });
-    }
-  });
-
-  app.post("/api/generate-content", async (req, res) => {
-    try {
-      const { query } = req.body;
-      if (!query) {
-        return res.status(400).json({ error: "Query is required" });
-      }
-
-      console.log("Generating content for:", query);
-      const response = await ai.models.generateContent({
-        model: "gemini-3.1-flash-lite",
-        contents: {
-          parts: [
-            {
-              text: `Write a detailed article about "${query}". Return the response as a JSON object with two fields: "title" (a suitable title) and "paragraphs" (an array of strings, where each string is a paragraph of the article, at least 5 paragraphs). Do not include any markdown formatting outside the JSON object.`,
-            },
-          ],
-        },
-        config: {
-          responseMimeType: "application/json",
-        },
-      });
-
-      const text = response.text;
-      if (text) {
-        try {
-          const parsed = JSON.parse(text);
-          res.json(parsed);
-        } catch (e) {
-          res.status(500).json({ error: "Failed to parse JSON response" });
-        }
-      } else {
-        res.status(500).json({ error: "No text content found" });
-      }
-    } catch (error) {
-      console.error("Content generation error:", error);
-      res
-        .status(500)
-        .json({ error: error.message || "Failed to generate content" });
-    }
   });
 
   app.post("/api/blog/search-game", async (req, res) => {
@@ -252,8 +157,7 @@ async function startServer() {
         process.env.OMDB_API_KEY ||
         process.env.OMDB_KEY ||
         process.env.OMDB ||
-        process.env.omdb ||
-        "c3648de3";
+        process.env.omdb;
 
       const requestedCategory = category ? category.toLowerCase() : null;
 
