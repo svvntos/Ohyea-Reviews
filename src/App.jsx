@@ -2877,7 +2877,7 @@ export default function App() {
                               <h2
                                 ref={handleReviewHeading}
                                 tabIndex={-1}
-                                className={`font-black text-xl sm:text-3xl md:text-4xl break-words leading-tight uppercase tracking-tight ${theme.headingFont}`}
+                                className={`font-black text-lg sm:text-3xl md:text-2xl lg:text-4xl break-words leading-tight uppercase tracking-tight ${theme.headingFont}`}
                               >
                                 {finalRev.title}
                               </h2>
