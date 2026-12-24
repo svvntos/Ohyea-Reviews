@@ -14,7 +14,7 @@ import {
   Play,
   MoreVertical,
 } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { INITIAL_BLOG_DATA, replaceDeadPosters } from "./data/blogData";
 import { KoolAidMascot } from "./components/KoolAidMascot";
 
@@ -75,10 +75,17 @@ const RANDOM_TITLES = {
   ],
 };
 
+// Shuffles random letters into the real text once, like an old arcade screen.
+// People who ask their device for less motion just see the text.
 const ScrambleText = ({ text }) => {
   const [displayText, setDisplayText] = useState(text);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
+    if (reduceMotion) {
+      setDisplayText(text);
+      return;
+    }
     let frame = 0;
     const step = Math.max(1, Math.floor(text.length / 15));
     const interval = setInterval(() => {
@@ -103,7 +110,7 @@ const ScrambleText = ({ text }) => {
       }
     }, 40);
     return () => clearInterval(interval);
-  }, [text]);
+  }, [text, reduceMotion]);
 
   return <span className="font-pressstart tracking-tight">{displayText}</span>;
 };
@@ -1379,18 +1386,22 @@ export default function App() {
                     "3px 3px 0px #09090b, -3px -3px 0px #09090b, 3px -3px 0px #09090b, -3px 3px 0px #09090b, 0px 3px 0px #09090b, 0px -3px 0px #09090b, 3px 0px 0px #09090b, -3px 0px 0px #09090b, 6px 6px 0px #ef4444",
                 }}
               >
-                <ScrambleText text="KOOL-AID" />
+                {/* Screen readers get the plain name, not the scramble. */}
+                <span className="sr-only">Kool-Aid</span>
+                <span aria-hidden="true">
+                  <ScrambleText text="KOOL-AID" />
+                </span>
               </h1>
             </div>
 
-            <div className="text-[10px] font-mono text-stone-500 uppercase tracking-widest text-center md:text-right mt-1 font-bold">
+            <div className="text-[11px] font-mono text-stone-600 uppercase tracking-widest text-center md:text-right mt-1 font-bold">
               EST. 2026 // 2D PIXEL JOURNAL
             </div>
           </div>
 
           {/* Interactive Mascot Color Mixer (2D Minimal Retro Bar) */}
           <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 text-xs bg-white border-2 border-stone-950 p-3 rounded-xl shadow-[3px_3px_0px_0px_#09090b]">
-            <span className="font-pressstart text-[8px] text-stone-500 mr-2 uppercase tracking-tight">
+            <span className="font-pressstart text-[10px] leading-normal text-stone-600 mr-2 uppercase tracking-tight">
               Mix Loud Kid Colors:
             </span>
             <div className="flex flex-wrap gap-2">
@@ -1398,10 +1409,11 @@ export default function App() {
                 <button
                   key={preset.id}
                   onClick={() => handleSelectPreset(preset.id)}
-                  className={`px-3 py-1.5 rounded-lg border-2 text-[9px] font-pressstart uppercase transition-all duration-150 cursor-pointer ${
+                  aria-pressed={selectedPresetId === preset.id}
+                  className={`px-3 min-h-11 rounded-lg border-2 text-[10px] font-pressstart uppercase transition-all duration-150 cursor-pointer ${
                     selectedPresetId === preset.id
                       ? "border-stone-950 text-stone-950 bg-stone-100 shadow-[1px_1px_0px_0px_#000]"
-                      : "border-stone-200 text-stone-500 hover:text-stone-800 hover:bg-stone-50 bg-white"
+                      : "border-stone-200 text-stone-600 hover:text-stone-800 hover:bg-stone-50 bg-white"
                   }`}
                 >
                   <span
@@ -1496,7 +1508,7 @@ export default function App() {
                   <div className="absolute inset-0 z-0 overflow-hidden select-none pointer-events-none">
                     <img
                       src={activeItem.imageUrl}
-                      alt="Poster Background"
+                      alt=""
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover opacity-[0.68] filter saturate-[1.25] contrast-[1.05] transition-all duration-700 group-hover:scale-105 group-hover:translate-x-1 group-hover:translate-y-1 group-hover:opacity-[0.78]"
                     />
@@ -2322,6 +2334,8 @@ export default function App() {
                     exit={{ opacity: 0, y: -10 }}
                     className="grid grid-cols-1 gap-6"
                   >
+                    <h2 className="sr-only">Done reviews</h2>
+
                     {/* Instant review generator search bar (Only visible to admin) */}
                     {SHOW_DEV_TOOLS && showAdmin && (
                       <div className="bg-[#FCF6E5] border-3 border-stone-950 rounded-3xl p-5 flex flex-col gap-4 shadow-[6px_6px_0px_0px_#09090b] hover:shadow-[6px_6px_0px_0px_#facc15] hover:border-yellow-400 text-stone-900 transition-all duration-300">
@@ -2333,6 +2347,7 @@ export default function App() {
                             <div className="relative flex-1 group">
                               <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-stone-500 transition-colors duration-300 group-hover:text-[#ef4444] group-focus-within:text-[#ef4444] pointer-events-none z-10" />
                               <input
+                                aria-label="Title for the AI review"
                                 placeholder="Write a game, movie, or show title to write an AI review essay..."
                                 value={userInput}
                                 onChange={(e) => setUserInput(e.target.value)}
@@ -2485,7 +2500,7 @@ export default function App() {
                                     <div className="absolute inset-0 z-0 select-none pointer-events-none transition-all duration-700 group-hover:scale-105 group-hover:translate-x-1 group-hover:translate-y-1">
                                       <img
                                         src={rev.imageUrl}
-                                        alt={`${rev.gameTitle} Poster`}
+                                        alt=""
                                         referrerPolicy="no-referrer"
                                         className="w-full h-full object-cover opacity-[0.68] filter saturate-[1.25] contrast-[1.05] transition-all duration-700 group-hover:opacity-[0.78]"
                                       />
@@ -2627,10 +2642,10 @@ export default function App() {
                             className="w-4 h-4"
                             style={{ color: customMascot.liquidColor }}
                           />
-                          <h4 className="font-display font-black text-sm uppercase tracking-wider text-stone-100">
+                          <h3 className="font-display font-black text-sm uppercase tracking-wider text-stone-100">
                             Logged Previous Gameplays ({blogData.backlog.length}
                             )
-                          </h4>
+                          </h3>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           {blogData.backlog
@@ -2686,9 +2701,9 @@ export default function App() {
                                         {game.rating}
                                       </span>
                                     </div>
-                                    <h5 className="font-display font-black text-sm text-stone-900 group-hover:text-[#D06F52] transition-colors truncate">
+                                    <h4 className="font-display font-black text-sm text-stone-900 group-hover:text-[#D06F52] transition-colors truncate">
                                       {game.title}
-                                    </h5>
+                                    </h4>
                                     <p className="font-sans text-[11px] text-stone-500 line-clamp-1 italic mt-1">
                                       "{game.quickReview}"
                                     </p>
@@ -2766,7 +2781,7 @@ export default function App() {
                           <div className="absolute inset-0 z-0 select-none pointer-events-none">
                             <img
                               src={finalRev.imageUrl}
-                              alt={`${finalRev.gameTitle} Poster`}
+                              alt=""
                               referrerPolicy="no-referrer"
                               className="w-full h-full object-cover opacity-[0.68] filter saturate-[1.25] contrast-[1.05]"
                             />
@@ -2945,13 +2960,13 @@ export default function App() {
                   <span className="text-[10px] font-mono text-stone-400 tracking-wider block uppercase font-bold">
                     WATCHLIST & WISHLIST
                   </span>
-                  <h3 className="font-display font-black text-xl uppercase tracking-tight text-stone-100">
+                  <h2 className="font-display font-black text-xl uppercase tracking-tight text-stone-100">
                     {activeSection === "upcoming-games"
                       ? "Up and Coming Games"
                       : activeSection === "upcoming-shows"
                         ? "Up and Coming TV Shows"
                         : "Up and Coming Movies"}
-                  </h3>
+                  </h2>
                 </div>
               </div>
 
@@ -2975,6 +2990,7 @@ export default function App() {
                       <div className="relative flex-1 group">
                         <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-stone-500 transition-colors duration-300 group-hover:text-[#ef4444] group-focus-within:text-[#ef4444] pointer-events-none z-10" />
                         <input
+                          aria-label="Search for an upcoming title"
                           placeholder={
                             activeSection === "upcoming-games"
                               ? "Search an upcoming game (e.g. GTA VI, Metroid Prime 4)..."
@@ -3037,9 +3053,9 @@ export default function App() {
                         <span className="text-[9px] font-mono font-bold uppercase text-[#D06F52] bg-stone-100 px-2 py-0.5 border-2 border-stone-950 rounded-lg">
                           RELEASE: {upcomingPreview.releaseYear}
                         </span>
-                        <h4 className="font-display font-black text-lg md:text-xl uppercase mt-1 leading-tight">
+                        <h3 className="font-display font-black text-lg md:text-xl uppercase mt-1 leading-tight">
                           {upcomingPreview.title}
-                        </h4>
+                        </h3>
                       </div>
                     </div>
 
@@ -3159,7 +3175,7 @@ export default function App() {
 
                             <div className="flex-1 min-w-0 flex flex-col gap-1.5 text-left">
                               <div className="flex items-center justify-between gap-1 select-none">
-                                <span className="font-mono text-[8px] font-bold uppercase text-[#D06F52] bg-stone-100 px-1.5 py-0.5 border-2 border-stone-950 rounded-md">
+                                <span className="font-mono text-xs font-bold uppercase text-[#8F3A20] bg-stone-100 px-1.5 py-0.5 border-2 border-stone-950 rounded-md">
                                   {item.releaseYear}
                                 </span>
                                 {/* Only a real Rotten Tomatoes score gets a tomato. */}
@@ -3171,15 +3187,15 @@ export default function App() {
                                   )}
                               </div>
 
-                              <h5 className="font-display font-black text-sm text-stone-900 leading-tight uppercase truncate">
+                              <h3 className="font-display font-black text-base text-stone-900 leading-tight uppercase break-words">
                                 {item.title}
-                              </h5>
+                              </h3>
 
-                              <div className="text-[10px] font-mono text-stone-500 leading-tight">
-                                <span className="block truncate">
+                              <div className="text-xs font-mono text-stone-600 leading-snug">
+                                <span className="block break-words">
                                   <strong>By:</strong> {item.developer}
                                 </span>
-                                <span className="block truncate">
+                                <span className="block break-words">
                                   <strong>
                                     {activeSection === "upcoming-games"
                                       ? "On:"
@@ -3189,16 +3205,16 @@ export default function App() {
                                 </span>
                               </div>
 
-                              <p className="font-sans text-[11px] leading-relaxed text-stone-500 line-clamp-2 italic mb-1.5">
+                              <p className="font-sans text-sm leading-relaxed text-stone-700 italic mb-1.5">
                                 "{item.synopsis}"
                               </p>
 
                               {item.notes && (
                                 <div className="border-t border-dashed border-stone-300 pt-1.5 mt-1">
-                                  <span className="font-mono text-[8px] text-[#D06F52] font-black block select-none uppercase">
+                                  <span className="font-mono text-[11px] text-[#8F3A20] font-black block select-none uppercase">
                                     📝 MY HYPE NOTE
                                   </span>
-                                  <p className="font-sans text-[11px] text-stone-800 leading-normal bg-[#FCF6E5] p-2 rounded-lg border border-stone-200 mt-1">
+                                  <p className="font-sans text-sm text-stone-800 leading-normal bg-[#FCF6E5] p-2 rounded-lg border border-stone-200 mt-1">
                                     {item.notes}
                                   </p>
                                 </div>
@@ -3232,8 +3248,8 @@ export default function App() {
         </main>
 
         {/* 5. FOOTER */}
-        <footer className="border-t border-stone-200 pt-6 text-center font-mono text-[10px] text-stone-400 select-none flex flex-col gap-1.5 pb-8 font-bold">
-          <div className="flex justify-center items-center gap-2 select-text">
+        <footer className="border-t border-stone-200 pt-6 text-center font-mono text-xs text-white select-none flex flex-col gap-1.5 pb-8 font-bold">
+          <div className="flex flex-wrap justify-center items-center gap-2 select-text">
             <span>KOOL-AID</span>
             <span>•</span>
             <span>All Rights Reserved</span>
@@ -3244,23 +3260,23 @@ export default function App() {
                 <span>•</span>
                 <button
                   onClick={() => setShowAdmin(!showAdmin)}
-                  className="text-[#D06F52] hover:text-[#b75d42] hover:underline cursor-pointer bg-transparent border-none p-0 font-bold font-mono text-[10px] uppercase ml-1"
+                  className="min-h-11 text-white hover:underline cursor-pointer bg-transparent border-none p-0 font-bold font-mono text-xs uppercase ml-1"
                 >
                   [{showAdmin ? "Close Desk" : "Desk"}]
                 </button>
               </>
             )}
           </div>
-          <div className="text-[9px] text-stone-400">
+          <div className="text-[11px]">
             Powered by Gemini AI Search Grounding & Antigravity Core
           </div>
-          <div className="text-[9px] text-stone-400">
+          <div className="text-[11px]">
             TV posters from{" "}
             <a
               href="https://www.tvmaze.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline"
+              className="inline-flex items-center min-h-11 px-2 underline"
             >
               TVmaze
             </a>
@@ -3446,12 +3462,12 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <footer className="py-6 text-center font-mono text-[10px] uppercase tracking-widest text-stone-200 font-bold">
-        <a href="/about/" className="hover:text-[#EF4444]">About</a>
+      <footer className="py-4 text-center font-mono text-xs uppercase tracking-widest text-white font-bold">
+        <a href="/about/" className="inline-flex items-center min-h-11 px-2 hover:underline">About</a>
         {" // "}
-        <a href="/contact/" className="hover:text-[#EF4444]">Contact</a>
+        <a href="/contact/" className="inline-flex items-center min-h-11 px-2 hover:underline">Contact</a>
         {" // "}
-        <a href="/terms/" className="hover:text-[#EF4444]">Terms</a>
+        <a href="/terms/" className="inline-flex items-center min-h-11 px-2 hover:underline">Terms</a>
       </footer>
     </div>
   );
