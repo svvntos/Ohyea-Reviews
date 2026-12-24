@@ -1,3 +1,25 @@
+// Old poster links that stopped working, and the links that replaced them.
+const REPLACED_POSTERS = {
+  "https://image.tmdb.org/t/p/w500/or06mS0xyu7vYrBoR86RC76H35v.jpg":
+    "https://static.tvmaze.com/uploads/images/original_untouched/536/1340287.jpg",
+  "https://image.tmdb.org/t/p/w500/7sYv0MdfwcoK6yKkX2gAn0M9nU3.jpg":
+    "https://static.tvmaze.com/uploads/images/medium_portrait/552/1380557.jpg",
+  "https://image.tmdb.org/t/p/w500/49W6qd6jW6Y66mYvSOfv6Yp8bX1.jpg":
+    "https://static.tvmaze.com/uploads/images/medium_portrait/597/1493614.jpg",
+  "https://image.tmdb.org/t/p/w500/czemb67gpf6Yg9W0g7gcyS486bA.jpg":
+    "https://upload.wikimedia.org/wikipedia/en/7/7b/Dune_Part_Three_poster.jpg",
+};
+
+// Swaps dead poster links inside a visitor's saved data (the raw JSON text).
+// Returning visitors load that saved copy, so they would never see the new links.
+// Everything else they saved stays exactly as it was.
+export function replaceDeadPosters(savedJson) {
+  return Object.entries(REPLACED_POSTERS).reduce(
+    (json, [oldUrl, newUrl]) => json.replaceAll(oldUrl, newUrl),
+    savedJson,
+  );
+}
+
 export const INITIAL_BLOG_DATA = {
   currentlyPlaying: {
     title: "Ghost of Tsushima",
@@ -20,7 +42,7 @@ export const INITIAL_BLOG_DATA = {
     status: "Currently Watching",
     hours: "9 Episodes",
     rating: "5.0/5",
-    imageUrl: "https://image.tmdb.org/t/p/w500/or06mS0xyu7vYrBoR86RC76H35v.jpg",
+    imageUrl: "https://static.tvmaze.com/uploads/images/original_untouched/536/1340287.jpg",
     note: "Absolutely breathtaking animation, complex characters, and a heart-wrenching story that concludes the conflict between Piltover and Zaun with flawless style.",
     reviewParagraphs: [
       "Arcane Season 2 elevates the medium of animation to absolute perfection. Fortiche Production continues to push visual storytelling to heights that feel genuinely revolutionary.",
@@ -121,7 +143,7 @@ export const INITIAL_BLOG_DATA = {
       synopsis:
         "The severed employees of Lumon Industries continue their search for the truth of their surgical division after the mind-bending season 1 cliffhanger.",
       imageUrl:
-        "https://image.tmdb.org/t/p/w500/7sYv0MdfwcoK6yKkX2gAn0M9nU3.jpg",
+        "https://static.tvmaze.com/uploads/images/medium_portrait/552/1380557.jpg",
       developer: "Ben Stiller",
       hypeScore: "9.7/10",
       rottenTomatoes: "97%",
@@ -136,7 +158,7 @@ export const INITIAL_BLOG_DATA = {
       synopsis:
         "The epic final season. Eleven, Mike, Dustin, Lucas, Will, and Max face the ultimate inter-dimensional invasion as the Upside Down bleeds fully into Hawkins.",
       imageUrl:
-        "https://image.tmdb.org/t/p/w500/49W6qd6jW6Y66mYvSOfv6Yp8bX1.jpg",
+        "https://static.tvmaze.com/uploads/images/medium_portrait/597/1493614.jpg",
       developer: "The Duffer Brothers",
       hypeScore: "9.6/10",
       rottenTomatoes: "96%",
@@ -153,7 +175,7 @@ export const INITIAL_BLOG_DATA = {
       synopsis:
         "Denis Villeneuve concludes Paul Atreides' destiny. Twelve years into his holy war, Paul grapples with his emperorship and the dark fate of Arrakis.",
       imageUrl:
-        "https://image.tmdb.org/t/p/w500/czemb67gpf6Yg9W0g7gcyS486bA.jpg",
+        "https://upload.wikimedia.org/wikipedia/en/7/7b/Dune_Part_Three_poster.jpg",
       developer: "Denis Villeneuve",
       hypeScore: "9.7/10",
       rottenTomatoes: "95%",
