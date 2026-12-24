@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useCallback, useEffect, useState, useRef } from "react";
 import {
   Loader2,
   ArrowLeft,
@@ -844,15 +844,59 @@ export default function App() {
     }
   };
 
-  // Randomize among ALREADY DONE reviews
+  // The review being closed, so the list can put focus back on its card.
+  const returnFocusIdRef = useRef(null);
+  // The heading of the review that is open right now, if any.
+  const reviewHeadingRef = useRef(null);
+
+  // Takes the reader to the top of the open review and moves focus to its
+  // heading, so keyboard and screen reader users land in the right place.
+  const showReviewTop = useCallback((heading) => {
+    heading.closest("article")?.scrollIntoView({ block: "start" });
+    heading.focus({ preventScroll: true });
+  }, []);
+
+  // React calls this when an opened review's heading appears or goes away.
+  const handleReviewHeading = useCallback(
+    (heading) => {
+      reviewHeadingRef.current = heading;
+      if (heading) showReviewTop(heading);
+    },
+    [showReviewTop],
+  );
+
+  // React calls this when the list appears. After "Back to Reviews" it returns
+  // focus to the card that was open, or to the list if that card is filtered out.
+  const handleReviewList = useCallback((list) => {
+    if (!list || !returnFocusIdRef.current) return;
+    const id = CSS.escape(returnFocusIdRef.current);
+    returnFocusIdRef.current = null;
+    const target = list.querySelector(`[data-review-id="${id}"]`) || list;
+    target.scrollIntoView({ block: target === list ? "start" : "center" });
+    target.focus({ preventScroll: true });
+  }, []);
+
+  // Closes the open review and remembers which card to go back to.
+  const handleCloseReview = () => {
+    returnFocusIdRef.current = selectedReviewId;
+    setSelectedReviewId(null);
+  };
+
+  // Randomize among ALREADY DONE reviews, skipping the one already open.
   const handleRandomDoneReview = () => {
     const reviews = blogData.reviews || [];
     if (reviews.length === 0) {
       alert("No done reviews yet! Add one first.");
       return;
     }
-    const randomIndex = Math.floor(Math.random() * reviews.length);
-    setSelectedReviewId(reviews[randomIndex].id);
+    const others = reviews.filter((r) => r.id !== selectedReviewId);
+    if (others.length === 0) {
+      // The only review is already open, so just go back to its top.
+      if (reviewHeadingRef.current) showReviewTop(reviewHeadingRef.current);
+      return;
+    }
+    const randomIndex = Math.floor(Math.random() * others.length);
+    setSelectedReviewId(others[randomIndex].id);
   };
 
   // Search upcoming items via the Gemini endpoint
@@ -2219,6 +2263,8 @@ export default function App() {
                   /* REVIEWS LIST VIEWS (CLEAN PUBLICATION GRID) */
                   <motion.div
                     key="list"
+                    ref={handleReviewList}
+                    tabIndex={-1}
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
@@ -2343,6 +2389,9 @@ export default function App() {
                                 rotations[idx % rotations.length];
 
                               return (
+                                /* A mouse click anywhere on the card opens it. The
+                                   title is a real button for the keyboard; its
+                                   click bubbles up here, so it runs only once. */
                                 <article
                                   key={rev.id}
                                   onClick={() => setSelectedReviewId(rev.id)}
@@ -2425,7 +2474,13 @@ export default function App() {
                                       <h3
                                         className={`font-black text-lg sm:text-xl md:text-2xl break-words transition-colors uppercase leading-tight ${theme.headingFont}`}
                                       >
-                                        {rev.title}
+                                        <button
+                                          type="button"
+                                          data-review-id={rev.id}
+                                          className="text-left uppercase cursor-pointer hover:underline rounded-md"
+                                        >
+                                          {rev.title}
+                                        </button>
                                       </h3>
                                       <p
                                         className={`text-sm font-medium leading-relaxed max-w-2xl line-clamp-3 md:line-clamp-2 italic ${theme.bodyFont}`}
@@ -2621,14 +2676,14 @@ export default function App() {
 
                     return (
                       <motion.article
-                        key="detail"
+                        key={`detail-${finalRev.id}`}
                         initial={{ opacity: 0, y: 15 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -15 }}
                         style={{
                           ...theme.bgStyle,
                         }}
-                        className="relative overflow-hidden border-2 border-stone-900 rounded-3xl p-3 sm:p-6 md:p-10 flex flex-col gap-6 min-h-[500px] transition-all duration-500 shadow-[6px_6px_0px_0px_#1c1917]"
+                        className="relative overflow-hidden border-2 border-stone-900 rounded-3xl p-3 sm:p-6 md:p-10 flex flex-col gap-6 min-h-[500px] scroll-mt-4 transition-all duration-500 shadow-[6px_6px_0px_0px_#1c1917]"
                       >
                         {/* Dynamic atmospheric overlay */}
                         {theme.ambientOverlay}
@@ -2650,7 +2705,7 @@ export default function App() {
                           style={{ borderColor: theme.accentColorRaw }}
                         >
                           <button
-                            onClick={() => setSelectedReviewId(null)}
+                            onClick={handleCloseReview}
                             style={{
                               backgroundColor: `${theme.accentColorRaw}0d`,
                               borderColor: theme.accentColorRaw,
@@ -2732,6 +2787,8 @@ export default function App() {
                               </div>
 
                               <h2
+                                ref={handleReviewHeading}
+                                tabIndex={-1}
                                 className={`font-black text-xl sm:text-3xl md:text-4xl break-words leading-tight uppercase tracking-tight ${theme.headingFont}`}
                               >
                                 {finalRev.title}
