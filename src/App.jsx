@@ -9,7 +9,6 @@ import {
   Calendar,
   Award,
   Trash,
-  Sparkles,
   CheckCircle,
   Layers,
   Play,
@@ -552,10 +551,11 @@ const getGameTheme = (gameTitle) => {
 // It keeps words readable whatever the art behind them looks like.
 const READING_PANEL = "bg-[#FFFDF7]/95 border-2 rounded-2xl";
 
-// Shows the Desk (the editing tools) only while running "npm run dev".
-// The live site is static, so its edits and searches would go nowhere there.
+// Shows the Desk (the editing tools) and the "Search & Track Upcoming" boxes
+// only while running "npm run dev". They need our server, and the live site is
+// static, so they can't work there.
 // This is tidiness, not access control: never rely on it to protect anything.
-const SHOW_DESK = import.meta.env.DEV;
+const SHOW_DEV_TOOLS = import.meta.env.DEV;
 
 export default function App() {
   // Core Blog Data
@@ -1571,7 +1571,7 @@ export default function App() {
 
         {/* ADMIN MANAGEMENT HUB (When active) */}
         <AnimatePresence>
-          {SHOW_DESK && showAdmin && (
+          {SHOW_DEV_TOOLS && showAdmin && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
@@ -2237,7 +2237,7 @@ export default function App() {
                     className="grid grid-cols-1 gap-6"
                   >
                     {/* Instant review generator search bar (Only visible to admin) */}
-                    {SHOW_DESK && showAdmin && (
+                    {SHOW_DEV_TOOLS && showAdmin && (
                       <div className="bg-[#FCF6E5] border-3 border-stone-950 rounded-3xl p-5 flex flex-col gap-4 shadow-[6px_6px_0px_0px_#09090b] hover:shadow-[6px_6px_0px_0px_#facc15] hover:border-yellow-400 text-stone-900 transition-all duration-300">
                         <span className="font-pressstart text-[8px] text-[#ef4444] block select-none uppercase tracking-widest">
                           AI Review Essay Generator (Admin Only)
@@ -2460,7 +2460,7 @@ export default function App() {
                                       />
                                       {rev.rating}
                                     </span>
-                                    {SHOW_DESK && showAdmin && (
+                                    {SHOW_DEV_TOOLS && showAdmin && (
                                       <button
                                         onClick={(e) => {
                                           e.stopPropagation();
@@ -2577,7 +2577,7 @@ export default function App() {
                                       "{game.quickReview}"
                                     </p>
                                   </div>
-                                  {SHOW_DESK && showAdmin && (
+                                  {SHOW_DEV_TOOLS && showAdmin && (
                                     <button
                                       onClick={(e) => {
                                         e.stopPropagation();
@@ -2770,24 +2770,6 @@ export default function App() {
                             "{finalRev.summary}"
                           </div>
 
-                          {/* Interactive highlights warning */}
-                          <div
-                            className="p-3 text-[10px] font-sans leading-relaxed border-2 rounded-xl flex items-center gap-2 select-none"
-                            style={{
-                              borderColor: theme.accentColorRaw,
-                              backgroundColor: `${theme.accentColorRaw}05`,
-                            }}
-                          >
-                            <Sparkles
-                              className="w-3.5 h-3.5 shrink-0 animate-pulse"
-                            />
-                            <span className={`font-medium ${theme.bodyFont}`}>
-                              Double-click or drag-highlight any word/phrase in
-                              the essay below to trigger the dynamic cozy wiki
-                              search!
-                            </span>
-                          </div>
-
                           {/* The essay itself */}
                           <div
                             className={`flex flex-col gap-4 select-text border-t pt-6 text-base leading-relaxed ${theme.bodyFont}`}
@@ -2856,57 +2838,59 @@ export default function App() {
               </div>
 
               {/* SEARCH CONTAINER */}
-              <div className="bg-[#FCF6E5] border-3 border-stone-950 rounded-3xl p-5 flex flex-col gap-4 shadow-[6px_6px_0px_0px_#09090b] hover:shadow-[6px_6px_0px_0px_#facc15] hover:border-yellow-400 text-stone-900 transition-all duration-300">
-                <span className="font-pressstart text-[8px] text-[#ef4444] block select-none uppercase tracking-widest">
-                  Search & Track Upcoming{" "}
-                  {activeSection === "upcoming-games"
-                    ? "Games"
-                    : activeSection === "upcoming-shows"
-                      ? "Shows"
-                      : "Movies"}
-                </span>
+              {SHOW_DEV_TOOLS && (
+                <div className="bg-[#FCF6E5] border-3 border-stone-950 rounded-3xl p-5 flex flex-col gap-4 shadow-[6px_6px_0px_0px_#09090b] hover:shadow-[6px_6px_0px_0px_#facc15] hover:border-yellow-400 text-stone-900 transition-all duration-300">
+                  <span className="font-pressstart text-[8px] text-[#ef4444] block select-none uppercase tracking-widest">
+                    Search & Track Upcoming{" "}
+                    {activeSection === "upcoming-games"
+                      ? "Games"
+                      : activeSection === "upcoming-shows"
+                        ? "Shows"
+                        : "Movies"}
+                  </span>
 
-                <form
-                  onSubmit={handleSearchUpcoming}
-                  className="flex flex-col sm:flex-row gap-3 items-center w-full"
-                >
-                  <div className="relative w-full flex items-center gap-2">
-                    <div className="relative flex-1 group">
-                      <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-stone-500 transition-colors duration-300 group-hover:text-[#ef4444] group-focus-within:text-[#ef4444] pointer-events-none z-10" />
-                      <input
-                        placeholder={
-                          activeSection === "upcoming-games"
-                            ? "Search an upcoming game (e.g. GTA VI, Metroid Prime 4)..."
-                            : activeSection === "upcoming-shows"
-                              ? "Search an upcoming TV show (e.g. Severance Season 2, Stranger Things 5)..."
-                              : "Search an upcoming movie (e.g. Dune Part 3, Batman Part II)..."
-                        }
-                        value={upcomingQuery}
-                        onChange={(e) => setUpcomingQuery(e.target.value)}
-                        className="w-full text-xs font-mono pl-10 pr-4 py-3 bg-white border-2 border-stone-300 rounded-xl text-stone-900 placeholder-stone-500 focus:outline-none focus:ring-0 transition-all duration-150 hover:bg-stone-50 hover:border-stone-400 focus:bg-white focus:border-[#ef4444]"
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={isSearchingUpcoming || !upcomingQuery.trim()}
-                    className="w-full sm:w-auto px-6 py-3 border-3 text-[10px] font-pressstart uppercase tracking-widest rounded-xl shrink-0 transition-all cursor-pointer flex items-center justify-center gap-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-40 disabled:cursor-not-allowed bg-[#ef4444] border-stone-950 text-black shadow-[4px_4px_0px_0px_#09090b] hover:border-blue-600 hover:shadow-[4px_4px_0px_0px_#2563eb] hover:bg-[#ef4444]"
+                  <form
+                    onSubmit={handleSearchUpcoming}
+                    className="flex flex-col sm:flex-row gap-3 items-center w-full"
                   >
-                    {isSearchingUpcoming ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-black" />
-                    ) : (
-                      <Play className="w-3.5 h-3.5 fill-black text-black" />
-                    )}
-                    <span className="text-black">
-                      {isSearchingUpcoming ? "SEARCHING" : "PLAY"}
-                    </span>
-                  </button>
-                </form>
-              </div>
+                    <div className="relative w-full flex items-center gap-2">
+                      <div className="relative flex-1 group">
+                        <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-stone-500 transition-colors duration-300 group-hover:text-[#ef4444] group-focus-within:text-[#ef4444] pointer-events-none z-10" />
+                        <input
+                          placeholder={
+                            activeSection === "upcoming-games"
+                              ? "Search an upcoming game (e.g. GTA VI, Metroid Prime 4)..."
+                              : activeSection === "upcoming-shows"
+                                ? "Search an upcoming TV show (e.g. Severance Season 2, Stranger Things 5)..."
+                                : "Search an upcoming movie (e.g. Dune Part 3, Batman Part II)..."
+                          }
+                          value={upcomingQuery}
+                          onChange={(e) => setUpcomingQuery(e.target.value)}
+                          className="w-full text-xs font-mono pl-10 pr-4 py-3 bg-white border-2 border-stone-300 rounded-xl text-stone-900 placeholder-stone-500 focus:outline-none focus:ring-0 transition-all duration-150 hover:bg-stone-50 hover:border-stone-400 focus:bg-white focus:border-[#ef4444]"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isSearchingUpcoming || !upcomingQuery.trim()}
+                      className="w-full sm:w-auto px-6 py-3 border-3 text-[10px] font-pressstart uppercase tracking-widest rounded-xl shrink-0 transition-all cursor-pointer flex items-center justify-center gap-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-40 disabled:cursor-not-allowed bg-[#ef4444] border-stone-950 text-black shadow-[4px_4px_0px_0px_#09090b] hover:border-blue-600 hover:shadow-[4px_4px_0px_0px_#2563eb] hover:bg-[#ef4444]"
+                    >
+                      {isSearchingUpcoming ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-black" />
+                      ) : (
+                        <Play className="w-3.5 h-3.5 fill-black text-black" />
+                      )}
+                      <span className="text-black">
+                        {isSearchingUpcoming ? "SEARCHING" : "PLAY"}
+                      </span>
+                    </button>
+                  </form>
+                </div>
+              )}
 
               {/* RETRO LOADER */}
-              {isSearchingUpcoming && (
+              {SHOW_DEV_TOOLS && isSearchingUpcoming && (
                 <div className="flex flex-col items-center justify-center p-8 border-3 border-stone-950 rounded-3xl bg-[#FCF6E5] shadow-[6px_6px_0px_0px_#09090b]">
                   <Loader2 className="w-8 h-8 animate-spin text-[#ef4444] mb-3" />
                   <span className="font-mono text-xs font-bold text-stone-700 uppercase tracking-widest animate-pulse">
@@ -2916,7 +2900,7 @@ export default function App() {
               )}
 
               {/* FOUND SPOTLIGHT PREVIEW */}
-              {upcomingPreview && (
+              {SHOW_DEV_TOOLS && upcomingPreview && (
                 <div className="bg-white text-stone-900 border-3 border-stone-950 rounded-3xl p-6 shadow-[6px_6px_0px_0px_#09090b] flex flex-col md:flex-row gap-6 relative overflow-hidden">
                   {upcomingPreview.imageUrl && (
                     <div className="w-28 h-40 shrink-0 border-2 border-stone-950 rounded-xl overflow-hidden shadow-[3px_3px_0px_0px_#000] self-center md:self-start">
@@ -3104,7 +3088,7 @@ export default function App() {
                               )}
 
                               {/* DELETE BUTTON - ADMIN ONLY */}
-                              {SHOW_DESK && showAdmin && (
+                              {SHOW_DEV_TOOLS && showAdmin && (
                                 <button
                                   onClick={() =>
                                     handleDeleteUpcomingItem(
@@ -3138,7 +3122,7 @@ export default function App() {
             <span>All Rights Reserved</span>
             <span>•</span>
             <span>{new Date().getFullYear()}</span>
-            {SHOW_DESK && (
+            {SHOW_DEV_TOOLS && (
               <>
                 <span>•</span>
                 <button
