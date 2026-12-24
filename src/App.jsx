@@ -548,6 +548,10 @@ const getGameTheme = (gameTitle) => {
   };
 };
 
+// The nearly solid cream panel that sits behind text on top of poster art.
+// It keeps words readable whatever the art behind them looks like.
+const READING_PANEL = "bg-[#FFFDF7]/95 border-2 rounded-2xl";
+
 // Shows the Desk (the editing tools) only while running "npm run dev".
 // The live site is static, so its edits and searches would go nowhere there.
 // This is tidiness, not access control: never rely on it to protect anything.
@@ -1418,18 +1422,18 @@ export default function App() {
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover opacity-[0.68] filter saturate-[1.25] contrast-[1.05] transition-all duration-700 group-hover:scale-105 group-hover:translate-x-1 group-hover:translate-y-1 group-hover:opacity-[0.78]"
                     />
-
-                    <div className="absolute inset-0 bg-gradient-to-r from-white/92 via-white/55 to-white/10" />
                   </div>
                 )}
 
                 {/* Left: Text Details */}
-                <div className="relative z-10 flex-1 flex flex-col gap-3.5 w-full">
+                <div
+                  className={`relative z-10 flex-1 flex flex-col gap-3.5 w-full p-4 md:p-5 ${READING_PANEL} ${activeTheme.textColor}`}
+                  style={{ borderColor: activeTheme.accentColorRaw }}
+                >
                   <div className="flex items-center gap-3">
                     <div
                       style={{
                         borderColor: `${activeTheme.accentColorRaw}33`,
-                        color: activeTheme.accentColorRaw,
                         backgroundColor: `${activeTheme.accentColorRaw}10`,
                       }}
                       className="p-1.5 border rounded-lg shrink-0"
@@ -1440,11 +1444,10 @@ export default function App() {
                         <Tv className="w-5 h-5" />
                       )}
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span
-                          className="text-[9px] font-mono uppercase tracking-widest font-black block"
-                          style={{ color: activeTheme.accentColorRaw }}
+                          className="text-[11px] font-mono uppercase tracking-widest font-black block"
                         >
                           {isPlaying
                             ? "CURRENTLY PLAYING"
@@ -1458,8 +1461,7 @@ export default function App() {
                         />
                       </div>
                       <h2
-                        style={{ color: activeTheme.accentColorRaw }}
-                        className={`font-black text-2xl md:text-3xl uppercase mt-0.5 tracking-tight ${activeTheme.headingFont}`}
+                        className={`font-black text-xl sm:text-2xl md:text-3xl uppercase break-words mt-0.5 tracking-tight ${activeTheme.headingFont}`}
                       >
                         {activeItem.title}
                       </h2>
@@ -1469,38 +1471,34 @@ export default function App() {
                   {/* Badges row */}
                   <div className="flex flex-wrap gap-x-4 gap-y-2 mt-1">
                     <div
-                      className="flex items-center gap-2 font-mono text-[11px] border-b pb-0.5"
+                      className="flex items-center gap-2 font-mono text-xs border-b pb-0.5"
                       style={{ borderColor: `${activeTheme.accentColorRaw}22` }}
                     >
                       <span
-                        className="font-bold opacity-75"
-                        style={{ color: activeTheme.accentColorRaw }}
+                        className="font-bold"
                       >
                         {isPlaying ? "PLATFORM:" : "STREAMING ON:"}
                       </span>
                       <span
                         className="font-bold tracking-wide uppercase"
-                        style={{ color: activeTheme.accentColorRaw }}
                       >
                         {activeItem.platform}
                       </span>
                     </div>
                     {activeItem.hours && (
                       <div
-                        className="flex items-center gap-2 font-mono text-[11px] border-b pb-0.5"
+                        className="flex items-center gap-2 font-mono text-xs border-b pb-0.5"
                         style={{
                           borderColor: `${activeTheme.accentColorRaw}22`,
                         }}
                       >
                         <span
-                          className="font-bold opacity-75"
-                          style={{ color: activeTheme.accentColorRaw }}
+                          className="font-bold"
                         >
                           {isPlaying ? "TIME INVESTED:" : "PROGRESS:"}
                         </span>
                         <span
                           className="font-bold tracking-wide uppercase"
-                          style={{ color: activeTheme.accentColorRaw }}
                         >
                           {activeItem.hours}
                         </span>
@@ -1508,20 +1506,18 @@ export default function App() {
                     )}
                     {activeItem.rating && (
                       <div
-                        className="flex items-center gap-2 font-mono text-[11px] border-b pb-0.5"
+                        className="flex items-center gap-2 font-mono text-xs border-b pb-0.5"
                         style={{
                           borderColor: `${activeTheme.accentColorRaw}22`,
                         }}
                       >
                         <span
-                          className="font-bold opacity-75"
-                          style={{ color: activeTheme.accentColorRaw }}
+                          className="font-bold"
                         >
                           SCORE:
                         </span>
                         <span
                           className="font-bold tracking-wide uppercase"
-                          style={{ color: activeTheme.accentColorRaw }}
                         >
                           {activeItem.rating}
                         </span>
@@ -1529,10 +1525,9 @@ export default function App() {
                     )}
 
                     <span
-                      className="font-mono text-[9px] tracking-wider uppercase px-2 py-0.5 border rounded-full font-bold"
+                      className="font-mono text-[11px] tracking-wider uppercase px-2 py-0.5 border rounded-full font-bold"
                       style={{
                         borderColor: `${activeTheme.accentColorRaw}22`,
-                        color: activeTheme.accentColorRaw,
                         backgroundColor: `${activeTheme.accentColorRaw}0d`,
                       }}
                     >
@@ -1542,10 +1537,9 @@ export default function App() {
 
                   {activeItem.note && (
                     <p
-                      className={`text-xs leading-relaxed max-w-xl select-text border-l-2 pl-3 mt-1 italic ${activeTheme.bodyFont}`}
+                      className={`text-sm leading-relaxed max-w-xl select-text border-l-2 pl-3 mt-1 italic ${activeTheme.bodyFont}`}
                       style={{
                         borderLeftColor: activeTheme.accentColorRaw,
-                        color: activeTheme.accentColorRaw,
                       }}
                     >
                       "{activeItem.note}"
@@ -2385,8 +2379,6 @@ export default function App() {
                                         referrerPolicy="no-referrer"
                                         className="w-full h-full object-cover opacity-[0.68] filter saturate-[1.25] contrast-[1.05] transition-all duration-700 group-hover:opacity-[0.78]"
                                       />
-
-                                      <div className="absolute inset-0 bg-gradient-to-r from-white/92 via-white/55 to-white/10 pointer-events-none z-0" />
                                     </div>
                                   )}
 
@@ -2409,26 +2401,22 @@ export default function App() {
                                       </div>
                                     )}
 
-                                    <div className="flex-1 flex flex-col gap-2 min-w-0 w-full text-left">
-                                      <div className="flex items-center gap-2 flex-wrap text-[10px] font-mono select-none">
+                                    <div
+                                      className={`flex-1 flex flex-col gap-2 min-w-0 w-full text-left p-3 md:p-4 ${READING_PANEL} ${theme.textColor}`}
+                                      style={{ borderColor: theme.accentColorRaw }}
+                                    >
+                                      <div className="flex items-center gap-2 flex-wrap text-[11px] font-mono select-none">
                                         <span
                                           className="uppercase flex items-center gap-1 font-bold"
-                                          style={{
-                                            color: theme.accentColorRaw,
-                                          }}
                                         >
                                           <Calendar
                                             className="w-3 h-3"
-                                            style={{
-                                              color: theme.accentColorRaw,
-                                            }}
                                           />
                                           {rev.date}
                                         </span>
                                         <span
                                           className="px-2 py-0.5 rounded-lg font-bold uppercase border-2"
                                           style={{
-                                            color: theme.accentColorRaw,
                                             backgroundColor: `${theme.accentColorRaw}0d`,
                                             borderColor: theme.accentColorRaw,
                                           }}
@@ -2441,23 +2429,18 @@ export default function App() {
                                           : {rev.gameTitle}
                                         </span>
                                         <span
-                                          className="font-bold opacity-75 uppercase tracking-wider"
-                                          style={{
-                                            color: theme.accentColorRaw,
-                                          }}
+                                          className="font-bold uppercase tracking-wider"
                                         >
                                           {theme.themeName.split(" // ")[0]}
                                         </span>
                                       </div>
                                       <h3
-                                        className={`font-black text-xl md:text-2xl transition-colors uppercase leading-tight ${theme.headingFont}`}
-                                        style={{ color: theme.accentColorRaw }}
+                                        className={`font-black text-lg sm:text-xl md:text-2xl break-words transition-colors uppercase leading-tight ${theme.headingFont}`}
                                       >
                                         {rev.title}
                                       </h3>
                                       <p
-                                        className={`text-xs font-medium leading-relaxed max-w-2xl line-clamp-2 italic ${theme.bodyFont}`}
-                                        style={{ color: theme.accentColorRaw }}
+                                        className={`text-sm font-medium leading-relaxed max-w-2xl line-clamp-3 md:line-clamp-2 italic ${theme.bodyFont}`}
                                       >
                                         "{rev.summary}"
                                       </p>
@@ -2466,17 +2449,14 @@ export default function App() {
 
                                   <div className="flex items-center gap-3 self-end md:self-auto shrink-0 relative z-10 select-none">
                                     <span
-                                      className="border-2 rounded-xl text-[11px] font-mono font-black px-3 py-1.5 flex items-center gap-1 transition-all"
+                                      className={`${READING_PANEL} ${theme.textColor} text-xs font-mono font-black px-3 py-1.5 flex items-center gap-1 transition-all`}
                                       style={{
-                                        color: theme.accentColorRaw,
-                                        backgroundColor: `${theme.accentColorRaw}0d`,
                                         borderColor: theme.accentColorRaw,
                                         boxShadow: `2px 2px 0px 0px ${theme.accentColorRaw}33`,
                                       }}
                                     >
                                       <Award
                                         className="w-3.5 h-3.5 animate-bounce"
-                                        style={{ color: theme.accentColorRaw }}
                                       />
                                       {rev.rating}
                                     </span>
@@ -2660,7 +2640,7 @@ export default function App() {
                         style={{
                           ...theme.bgStyle,
                         }}
-                        className="relative overflow-hidden border-2 border-stone-900 rounded-3xl p-6 md:p-10 flex flex-col gap-6 min-h-[500px] transition-all duration-500 shadow-[6px_6px_0px_0px_#1c1917]"
+                        className="relative overflow-hidden border-2 border-stone-900 rounded-3xl p-3 sm:p-6 md:p-10 flex flex-col gap-6 min-h-[500px] transition-all duration-500 shadow-[6px_6px_0px_0px_#1c1917]"
                       >
                         {/* Dynamic atmospheric overlay */}
                         {theme.ambientOverlay}
@@ -2674,26 +2654,24 @@ export default function App() {
                               referrerPolicy="no-referrer"
                               className="w-full h-full object-cover opacity-[0.68] filter saturate-[1.25] contrast-[1.05]"
                             />
-
-                            {/* Gradient wash to ensure readability on left side */}
-                            <div className="absolute inset-0 bg-gradient-to-r from-white/92 via-white/55 to-white/10 pointer-events-none z-0" />
                           </div>
                         )}
 
-                        <div className="relative z-10 flex flex-col gap-6 w-full">
+                        <div
+                          className={`relative z-10 flex flex-col gap-6 w-full p-4 md:p-8 ${READING_PANEL} ${theme.textColor}`}
+                          style={{ borderColor: theme.accentColorRaw }}
+                        >
                           <button
                             onClick={() => setSelectedReviewId(null)}
                             style={{
-                              color: theme.accentColorRaw,
                               backgroundColor: `${theme.accentColorRaw}0d`,
                               borderColor: theme.accentColorRaw,
                               boxShadow: `2px 2px 0px 0px ${theme.accentColorRaw}33`,
                             }}
-                            className="self-start flex items-center gap-1.5 font-sans text-[11px] font-bold cursor-pointer border-2 rounded-xl px-4 py-2 transition-all hover:opacity-90 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
+                            className="self-start flex items-center gap-1.5 font-sans text-sm font-bold cursor-pointer border-2 rounded-xl px-4 py-2 min-h-11 transition-all hover:opacity-90 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
                           >
                             <ArrowLeft
                               className="w-3.5 h-3.5"
-                              style={{ color: theme.accentColorRaw }}
                             />{" "}
                             Back to Reviews
                           </button>
@@ -2721,22 +2699,19 @@ export default function App() {
                               </div>
                             )}
 
-                            <div className="flex-1 flex flex-col gap-3 text-center md:text-left">
-                              <div className="flex items-center justify-center md:justify-start gap-2 flex-wrap select-none text-[10px] font-mono">
+                            <div className="flex-1 min-w-0 w-full flex flex-col gap-3 text-center md:text-left">
+                              <div className="flex items-center justify-center md:justify-start gap-2 flex-wrap select-none text-[11px] font-mono">
                                 <span
                                   className="uppercase flex items-center gap-1 font-bold"
-                                  style={{ color: theme.accentColorRaw }}
                                 >
                                   <Calendar
                                     className="w-3 h-3"
-                                    style={{ color: theme.accentColorRaw }}
                                   />
                                   {finalRev.date}
                                 </span>
                                 <span
                                   className="px-2 py-0.5 rounded-lg font-bold uppercase border-2"
                                   style={{
-                                    color: theme.accentColorRaw,
                                     borderColor: theme.accentColorRaw,
                                     backgroundColor: `${theme.accentColorRaw}0d`,
                                   }}
@@ -2751,29 +2726,25 @@ export default function App() {
                                 <span
                                   className="px-2 py-0.5 rounded-lg font-bold flex items-center gap-1 uppercase border-2"
                                   style={{
-                                    color: theme.accentColorRaw,
                                     borderColor: theme.accentColorRaw,
                                     backgroundColor: `${theme.accentColorRaw}0d`,
                                   }}
                                 >
                                   <Award
                                     className="w-3 h-3"
-                                    style={{ color: theme.accentColorRaw }}
                                   />{" "}
                                   Score {finalRev.rating}
                                 </span>
 
                                 <span
-                                  className="opacity-75 uppercase tracking-wider font-bold"
-                                  style={{ color: theme.accentColorRaw }}
+                                  className="uppercase tracking-wider font-bold"
                                 >
                                   {theme.themeName}
                                 </span>
                               </div>
 
                               <h2
-                                className={`font-black text-3xl md:text-4xl leading-tight uppercase tracking-tight ${theme.headingFont}`}
-                                style={{ color: theme.accentColorRaw }}
+                                className={`font-black text-xl sm:text-3xl md:text-4xl break-words leading-tight uppercase tracking-tight ${theme.headingFont}`}
                               >
                                 {finalRev.title}
                               </h2>
@@ -2782,19 +2753,17 @@ export default function App() {
 
                           {/* Distraction-free Summary panel */}
                           <div
-                            className={`p-4 border-2 rounded-xl text-xs italic leading-relaxed ${theme.bodyFont}`}
+                            className={`p-4 border-2 rounded-xl text-sm italic leading-relaxed ${theme.bodyFont}`}
                             style={{
                               borderLeftWidth: "6px",
                               borderLeftColor: theme.accentColorRaw,
                               borderColor: theme.accentColorRaw,
-                              color: theme.accentColorRaw,
                               backgroundColor: `${theme.accentColorRaw}0d`,
                               boxShadow: `2px 2px 0px 0px ${theme.accentColorRaw}33`,
                             }}
                           >
                             <span
-                              className="font-mono text-[8px] uppercase font-black block mb-1"
-                              style={{ color: theme.accentColorRaw }}
+                              className="font-mono text-[11px] uppercase font-black block mb-1"
                             >
                               QUICK SYNOPSIS
                             </span>
@@ -2806,13 +2775,11 @@ export default function App() {
                             className="p-3 text-[10px] font-sans leading-relaxed border-2 rounded-xl flex items-center gap-2 select-none"
                             style={{
                               borderColor: theme.accentColorRaw,
-                              color: theme.accentColorRaw,
                               backgroundColor: `${theme.accentColorRaw}05`,
                             }}
                           >
                             <Sparkles
                               className="w-3.5 h-3.5 shrink-0 animate-pulse"
-                              style={{ color: theme.accentColorRaw }}
                             />
                             <span className={`font-medium ${theme.bodyFont}`}>
                               Double-click or drag-highlight any word/phrase in
@@ -2821,18 +2788,17 @@ export default function App() {
                             </span>
                           </div>
 
-                          {/* Beautifully centered clean typewriter paragraphs */}
+                          {/* The essay itself */}
                           <div
-                            className={`flex flex-col gap-4 select-text border-t pt-6 text-[15px] leading-relaxed ${theme.bodyFont}`}
+                            className={`flex flex-col gap-4 select-text border-t pt-6 text-base leading-relaxed ${theme.bodyFont}`}
                             style={{
                               borderTopColor: `${theme.accentColorRaw}33`,
-                              color: theme.accentColorRaw,
                             }}
                           >
                             {finalRev.paragraphs.map((p, index) => (
                               <p
                                 key={index}
-                                className="text-justify mb-2 leading-relaxed whitespace-pre-line"
+                                className="text-left mb-2 leading-relaxed whitespace-pre-line"
                               >
                                 {p}
                               </p>
@@ -2840,13 +2806,13 @@ export default function App() {
                           </div>
 
                           <div
-                            className="border-t pt-5 flex justify-between items-center font-mono text-[9px] text-stone-400 select-none mt-4 font-bold"
+                            className="border-t pt-5 flex flex-wrap justify-between items-center gap-2 font-mono text-[11px] select-none mt-4 font-bold"
                             style={{
                               borderTopColor: `${theme.accentColorRaw}15`,
                             }}
                           >
                             <span>WRITTEN BY JOE // COZY BLOGGER</span>
-                            <span style={{ color: theme.accentColorRaw }}>
+                            <span>
                               COZY PRESS v2.5 //{" "}
                               {theme.themeName.split(" // ")[0]}
                             </span>
