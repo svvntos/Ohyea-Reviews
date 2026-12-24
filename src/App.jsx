@@ -557,6 +557,13 @@ const READING_PANEL = "bg-[#FFFDF7]/95 border-2 rounded-2xl";
 // This is tidiness, not access control: never rely on it to protect anything.
 const SHOW_DEV_TOOLS = import.meta.env.DEV;
 
+// The kinds of review people can filter by.
+const REVIEW_CATEGORIES = [
+  { id: "game", label: "Games 🎮" },
+  { id: "movie", label: "Movies 🎬" },
+  { id: "show", label: "TV Shows 📺" },
+];
+
 export default function App() {
   // Core Blog Data
   const [blogData, setBlogData] = useState(() => {
@@ -843,6 +850,49 @@ export default function App() {
       setIsGenerating(false);
     }
   };
+
+  // Only offer categories that have at least one review.
+  const availableCategories = REVIEW_CATEGORIES.filter((category) =>
+    blogData.reviews.some((r) => (r.category || "game") === category.id),
+  );
+  const activeFilters = availableCategories.filter((category) =>
+    selectedFilters.includes(category.id),
+  );
+
+  // Turns one category on or off and shows the list, so the change is visible.
+  const handleToggleFilter = (id) => {
+    setSelectedFilters((current) =>
+      current.includes(id) ? current.filter((f) => f !== id) : [...current, id],
+    );
+    setActiveSection("reviews");
+    setSelectedReviewId(null);
+  };
+
+  // True right after a swipe on the Playing / Watching switch.
+  const swipedRef = useRef(false);
+
+  const filterMenuRef = useRef(null);
+  const filterButtonRef = useRef(null);
+
+  // Closes the filter menu on Escape or on a click anywhere outside it.
+  useEffect(() => {
+    if (!isFilterDropdownOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key !== "Escape") return;
+      setIsFilterDropdownOpen(false);
+      filterButtonRef.current?.focus();
+    };
+    const handlePointerDown = (e) => {
+      if (!filterMenuRef.current?.contains(e.target))
+        setIsFilterDropdownOpen(false);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [isFilterDropdownOpen]);
 
   // The review being closed, so the list can put focus back on its card.
   const returnFocusIdRef = useRef(null);
@@ -1376,60 +1426,56 @@ export default function App() {
 
           return (
             <div className="flex flex-col gap-4">
-              {/* Sliding Tactical Shader Switch */}
+              {/* Playing / Watching switch: tap a half, or swipe across it */}
               <div className="flex justify-center md:justify-start">
-                <div className="relative flex items-center bg-stone-900 border-3 border-stone-950 rounded-2xl p-1 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] h-12 w-64 select-none">
-                  {/* Left Half: Playing */}
-                  <button
-                    onClick={() => setCurrentMediaMode("playing")}
-                    className={`flex-1 text-center font-mono text-[10px] font-black z-10 transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
-                      isPlaying
-                        ? "text-white"
-                        : "text-stone-500 hover:text-stone-300"
-                    }`}
-                  >
-                    <Gamepad2 className="w-4 h-4" />
-                    PLAYING
-                  </button>
-
-                  {/* Right Half: Watching */}
-                  <button
-                    onClick={() => setCurrentMediaMode("watching")}
-                    className={`flex-1 text-center font-mono text-[10px] font-black z-10 transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
-                      !isPlaying
-                        ? "text-white"
-                        : "text-stone-500 hover:text-stone-300"
-                    }`}
-                  >
-                    <Tv className="w-4 h-4" />
-                    WATCHING
-                  </button>
-
-                  {/* Tactile Slidable Shader Thumb with Grab Handlers */}
+                <motion.div
+                  role="group"
+                  aria-label="Show what I'm playing or watching"
+                  onPointerDownCapture={() => {
+                    swipedRef.current = false;
+                  }}
+                  onPanEnd={(event, info) => {
+                    if (Math.abs(info.offset.x) < 30) return;
+                    swipedRef.current = true;
+                    setCurrentMediaMode(
+                      info.offset.x > 0 ? "watching" : "playing",
+                    );
+                  }}
+                  onClickCapture={(e) => {
+                    // The click that ends a swipe must not undo the swipe.
+                    if (swipedRef.current) e.stopPropagation();
+                    swipedRef.current = false;
+                  }}
+                  className="relative flex items-stretch bg-stone-900 border-3 border-stone-950 rounded-2xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] h-[50px] w-64 select-none touch-pan-y"
+                >
+                  {/* The coloured thumb sits behind the words */}
                   <motion.div
-                    drag="x"
-                    dragConstraints={{ left: 0, right: 120 }}
-                    dragElastic={0.05}
-                    dragMomentum={false}
-                    animate={{ x: isPlaying ? 2 : 122 }}
-                    onDragEnd={(event, info) => {
-                      if (isPlaying && info.offset.x > 30) {
-                        setCurrentMediaMode("watching");
-                      } else if (!isPlaying && info.offset.x < -30) {
-                        setCurrentMediaMode("playing");
-                      }
-                    }}
-                    className="absolute left-1 w-28 h-8 rounded-xl bg-gradient-to-r from-red-500 to-amber-500 border-2 border-stone-950 flex items-center justify-center cursor-grab active:cursor-grabbing shadow-[2px_2px_0px_#000] z-20"
-                    title="Slide to switch mode!"
-                  >
-                    {/* Retro ridges */}
-                    <div className="flex gap-1">
-                      <div className="w-1 h-3.5 bg-stone-950/40 rounded-full" />
-                      <div className="w-1 h-3.5 bg-stone-950/40 rounded-full" />
-                      <div className="w-1 h-3.5 bg-stone-950/40 rounded-full" />
-                    </div>
-                  </motion.div>
-                </div>
+                    aria-hidden="true"
+                    initial={false}
+                    animate={{ x: isPlaying ? 0 : 125 }}
+                    className="absolute left-1 top-1 bottom-1 w-[117px] rounded-xl bg-gradient-to-r from-red-500 to-amber-500 border-2 border-stone-950"
+                  />
+
+                  {[
+                    { mode: "playing", label: "PLAYING", Icon: Gamepad2 },
+                    { mode: "watching", label: "WATCHING", Icon: Tv },
+                  ].map(({ mode, label, Icon }) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={currentMediaMode === mode}
+                      onClick={() => setCurrentMediaMode(mode)}
+                      className={`relative z-10 flex-1 rounded-xl font-mono text-xs font-black transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                        currentMediaMode === mode
+                          ? "text-stone-950"
+                          : "text-stone-300 hover:text-white"
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" aria-hidden="true" />
+                      {label}
+                    </button>
+                  ))}
+                </motion.div>
               </div>
 
               {/* The Hero Display Board */}
@@ -2062,65 +2108,61 @@ export default function App() {
             setActiveSection("reviews");
             setSelectedReviewId(null);
           }}
-          className="flex flex-col sm:flex-row gap-3 items-center w-full bg-stone-900 border-3 border-stone-950 rounded-3xl p-4 shadow-[6px_6px_0px_0px_#09090b]"
+          className="flex flex-col lg:flex-row gap-3 lg:items-center w-full bg-stone-900 border-3 border-stone-950 rounded-3xl p-4 shadow-[6px_6px_0px_0px_#09090b]"
         >
-          <div className="relative flex-1 w-full flex items-center gap-2">
-            <div className="relative flex-1 group">
-              <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-stone-500 transition-colors duration-300 group-hover:text-[#ef4444] group-focus-within:text-[#ef4444] pointer-events-none z-10" />
+          <div className="relative flex-1 w-full min-w-0 flex items-center gap-2">
+            <div className="relative flex-1 min-w-0 group">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-500 transition-colors duration-300 group-hover:text-[#ef4444] group-focus-within:text-[#ef4444] pointer-events-none z-10" />
               <input
-                placeholder="Search done reviews by title, content, or genre..."
+                aria-label="Search done reviews by title or content"
+                placeholder="Title or keyword"
                 value={reviewsSearchQuery}
                 onChange={(e) => setReviewsSearchQuery(e.target.value)}
-                className="w-full text-xs font-mono pl-10 pr-4 py-3 bg-white border-2 border-stone-300 rounded-xl text-stone-900 placeholder-stone-500 focus:outline-none focus:ring-0 transition-all duration-150 hover:bg-stone-50 hover:border-stone-400 focus:bg-white focus:border-[#ef4444]"
+                className="w-full text-base lg:text-sm font-mono pl-10 pr-4 py-3 bg-white border-2 border-stone-300 rounded-xl text-stone-900 placeholder-stone-500 focus:outline-none focus:ring-0 transition-all duration-150 hover:bg-stone-50 hover:border-stone-400 focus:bg-white focus:border-[#ef4444]"
               />
             </div>
 
             {/* Filter Button (Three Dots) with Popover Dropdown */}
-            <div className="relative shrink-0">
+            <div className="relative shrink-0" ref={filterMenuRef}>
               <button
                 type="button"
+                ref={filterButtonRef}
                 onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)}
-                className={`p-3 border-2 rounded-xl cursor-pointer transition-all flex items-center justify-center bg-white border-stone-300 hover:border-stone-450 ${isFilterDropdownOpen ? "text-[#ef4444] border-[#ef4444] bg-red-50" : "text-stone-700 hover:text-stone-900"} active:translate-x-[1px] active:translate-y-[1px]`}
+                className={`relative w-12 h-12 border-2 rounded-xl cursor-pointer transition-all flex items-center justify-center bg-white border-stone-300 ${isFilterDropdownOpen || activeFilters.length > 0 ? "text-[#ef4444] border-[#ef4444] bg-red-50" : "text-stone-700 hover:text-stone-900"} active:translate-x-[1px] active:translate-y-[1px]`}
                 title="Filters"
+                aria-label={
+                  activeFilters.length > 0
+                    ? `Filters, ${activeFilters.length} on`
+                    : "Filters"
+                }
+                aria-expanded={isFilterDropdownOpen}
               >
                 <MoreVertical className="w-4 h-4" />
+                {activeFilters.length > 0 && (
+                  <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-stone-950 border-2 border-white text-white text-[11px] font-mono font-bold flex items-center justify-center">
+                    {activeFilters.length}
+                  </span>
+                )}
               </button>
 
               {/* Dropdown Menu */}
               {isFilterDropdownOpen && (
                 <div className="absolute right-0 mt-2 w-48 bg-white border-3 border-stone-950 rounded-2xl shadow-[6px_6px_0px_0px_#09090b] p-3.5 z-30 flex flex-col gap-2">
-                  <span className="font-pressstart text-[7px] text-stone-400 uppercase tracking-wider block border-b border-stone-200 pb-1.5 mb-1 select-none">
+                  <span className="font-pressstart text-[10px] text-stone-700 uppercase tracking-wider block border-b border-stone-200 pb-1.5 mb-1 select-none">
                     Filter By:
                   </span>
-                  {[
-                    { id: "game", label: "Games 🎮" },
-                    { id: "movie", label: "Movies 🎬" },
-                    { id: "show", label: "TV Shows 📺" },
-                  ].map((category) => {
+                  {availableCategories.map((category) => {
                     const isChecked = selectedFilters.includes(category.id);
                     return (
                       <label
                         key={category.id}
-                        className="flex items-center gap-2.5 px-1 py-1 hover:bg-stone-100 rounded-lg cursor-pointer text-xs font-mono text-stone-700 hover:text-stone-950 select-none"
+                        className="flex items-center gap-2.5 px-1 min-h-11 hover:bg-stone-100 rounded-lg cursor-pointer text-sm font-mono text-stone-700 hover:text-stone-950 select-none"
                       >
                         <input
                           type="checkbox"
                           checked={isChecked}
-                          onChange={() => {
-                            if (isChecked) {
-                              setSelectedFilters(
-                                selectedFilters.filter(
-                                  (f) => f !== category.id,
-                                ),
-                              );
-                            } else {
-                              setSelectedFilters([
-                                ...selectedFilters,
-                                category.id,
-                              ]);
-                            }
-                          }}
-                          className="rounded border-stone-300 text-red-600 bg-white focus:ring-0 cursor-pointer accent-red-600 w-3.5 h-3.5"
+                          onChange={() => handleToggleFilter(category.id)}
+                          className="rounded border-stone-300 text-red-600 bg-white focus:ring-0 cursor-pointer accent-red-600 w-5 h-5"
                         />
 
                         {category.label}
@@ -2132,22 +2174,25 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex gap-2 w-full sm:w-auto shrink-0">
+          <div className="flex flex-wrap gap-2 w-full lg:w-auto shrink-0">
             <button
               type="submit"
-              className="flex-1 sm:flex-none px-5 py-3 border-3 text-[10px] font-pressstart uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none bg-[#ef4444] border-stone-950 text-black shadow-[4px_4px_0px_0px_#09090b] hover:border-blue-600 hover:shadow-[4px_4px_0px_0px_#2563eb]"
+              className="flex-1 lg:flex-none px-3 sm:px-5 min-h-12 whitespace-nowrap border-3 text-[10px] font-pressstart uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none bg-[#ef4444] border-stone-950 text-black shadow-[4px_4px_0px_0px_#09090b] hover:border-blue-600 hover:shadow-[4px_4px_0px_0px_#2563eb]"
             >
-              🔍 Search
+              <span aria-hidden="true">🔍</span> Search
             </button>
 
-            {(appliedSearchQuery || reviewsSearchQuery) && (
+            {(appliedSearchQuery ||
+              reviewsSearchQuery ||
+              activeFilters.length > 0) && (
               <button
                 type="button"
                 onClick={() => {
                   setReviewsSearchQuery("");
                   setAppliedSearchQuery("");
+                  setSelectedFilters([]);
                 }}
-                className="px-4 py-3 border-3 text-[10px] font-pressstart uppercase tracking-wider rounded-xl transition-all cursor-pointer bg-white border-stone-950 text-stone-900 shadow-[4px_4px_0px_0px_#09090b] hover:bg-stone-100"
+                className="flex-1 lg:flex-none px-3 sm:px-4 min-h-12 border-3 text-[10px] font-pressstart uppercase tracking-wider rounded-xl transition-all cursor-pointer bg-white border-stone-950 text-stone-900 shadow-[4px_4px_0px_0px_#09090b] hover:bg-stone-100"
               >
                 Clear
               </button>
@@ -2159,20 +2204,24 @@ export default function App() {
                 handleRandomDoneReview();
                 setActiveSection("reviews");
               }}
-              className="flex-1 sm:flex-none px-5 py-3 border-3 text-[10px] font-pressstart uppercase tracking-wider rounded-xl shrink-0 transition-all cursor-pointer flex items-center justify-center gap-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none bg-[#FCF6E5] border-stone-950 text-stone-900 shadow-[4px_4px_0px_0px_#09090b] hover:border-blue-600 hover:shadow-[4px_4px_0px_0px_#2563eb]"
+              className="flex-1 lg:flex-none px-3 sm:px-5 min-h-12 whitespace-nowrap border-3 text-[10px] font-pressstart uppercase tracking-wider rounded-xl shrink-0 transition-all cursor-pointer flex items-center justify-center gap-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none bg-[#FCF6E5] border-stone-950 text-stone-900 shadow-[4px_4px_0px_0px_#09090b] hover:border-blue-600 hover:shadow-[4px_4px_0px_0px_#2563eb]"
             >
-              🎲 Surprise
+              <span aria-hidden="true">🎲</span> Surprise
             </button>
           </div>
         </form>
 
         {/* 3. CLEAN SECTIONS NAVIGATION TABS (STYLISH 2D COZY RETRO TABS) */}
-        <nav className="flex select-none flex-wrap md:flex-nowrap gap-3.5 text-sm mt-4 overflow-x-auto pb-2">
+        <nav
+          aria-label="Sections"
+          className="flex select-none flex-wrap gap-3 text-sm mt-4 pb-2"
+        >
           <button
             onClick={() => {
               setActiveSection("reviews");
               setSelectedReviewId(null);
             }}
+            aria-current={activeSection === "reviews" ? "true" : undefined}
             style={{
               backgroundColor:
                 activeSection === "reviews"
@@ -2180,9 +2229,9 @@ export default function App() {
                   : "#1c1917",
               borderColor: "#09090b",
             }}
-            className={`px-4 py-3.5 font-display font-black text-[10px] uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
+            className={`px-4 py-3.5 font-display font-black text-xs uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
               activeSection === "reviews"
-                ? "text-white"
+                ? "text-stone-950"
                 : "text-stone-300 hover:text-white hover:bg-stone-800"
             }`}
           >
@@ -2194,6 +2243,7 @@ export default function App() {
               setActiveSection("upcoming-games");
               setSelectedReviewId(null);
             }}
+            aria-current={activeSection === "upcoming-games" ? "true" : undefined}
             style={{
               backgroundColor:
                 activeSection === "upcoming-games"
@@ -2201,9 +2251,9 @@ export default function App() {
                   : "#1c1917",
               borderColor: "#09090b",
             }}
-            className={`px-4 py-3.5 font-display font-black text-[10px] uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
+            className={`px-4 py-3.5 font-display font-black text-xs uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
               activeSection === "upcoming-games"
-                ? "text-white"
+                ? "text-stone-950"
                 : "text-stone-300 hover:text-white hover:bg-stone-800"
             }`}
           >
@@ -2215,6 +2265,7 @@ export default function App() {
               setActiveSection("upcoming-shows");
               setSelectedReviewId(null);
             }}
+            aria-current={activeSection === "upcoming-shows" ? "true" : undefined}
             style={{
               backgroundColor:
                 activeSection === "upcoming-shows"
@@ -2222,9 +2273,9 @@ export default function App() {
                   : "#1c1917",
               borderColor: "#09090b",
             }}
-            className={`px-4 py-3.5 font-display font-black text-[10px] uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
+            className={`px-4 py-3.5 font-display font-black text-xs uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
               activeSection === "upcoming-shows"
-                ? "text-white"
+                ? "text-stone-950"
                 : "text-stone-300 hover:text-white hover:bg-stone-800"
             }`}
           >
@@ -2236,6 +2287,7 @@ export default function App() {
               setActiveSection("upcoming-movies");
               setSelectedReviewId(null);
             }}
+            aria-current={activeSection === "upcoming-movies" ? "true" : undefined}
             style={{
               backgroundColor:
                 activeSection === "upcoming-movies"
@@ -2243,9 +2295,9 @@ export default function App() {
                   : "#1c1917",
               borderColor: "#09090b",
             }}
-            className={`px-4 py-3.5 font-display font-black text-[10px] uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
+            className={`px-4 py-3.5 font-display font-black text-xs uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
               activeSection === "upcoming-movies"
-                ? "text-white"
+                ? "text-stone-950"
                 : "text-stone-300 hover:text-white hover:bg-stone-800"
             }`}
           >
@@ -2310,13 +2362,34 @@ export default function App() {
                       </div>
                     )}
 
+                    {/* Shows which filters are on; tapping one turns it off. */}
+                    {activeFilters.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-2 font-mono text-sm font-bold text-white">
+                        <span>Showing:</span>
+                        {activeFilters.map((category) => (
+                          <button
+                            key={category.id}
+                            type="button"
+                            onClick={() => handleToggleFilter(category.id)}
+                            aria-label={`Remove filter: ${category.label}`}
+                            className="min-h-11 px-4 flex items-center gap-2 bg-[#FCF6E5] text-stone-950 border-3 border-stone-950 rounded-xl cursor-pointer hover:bg-white"
+                          >
+                            {category.label}
+                            <X className="w-4 h-4" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
                     {/* Done Reviews List Container */}
 
                     {(() => {
                       const filteredReviews = blogData.reviews.filter((rev) => {
                         if (
-                          selectedFilters.length > 0 &&
-                          !selectedFilters.includes(rev.category || "game")
+                          activeFilters.length > 0 &&
+                          !activeFilters.some(
+                            (f) => f.id === (rev.category || "game"),
+                          )
                         ) {
                           return false;
                         }
@@ -2346,11 +2419,11 @@ export default function App() {
 
                       if (filteredReviews.length === 0) {
                         return (
-                          <div className="bg-stone-950/40 border border-stone-800 rounded-3xl p-12 text-center shadow-sm select-none">
-                            <span className="font-mono text-xs text-stone-500 block mb-2 font-bold uppercase">
+                          <div className="bg-stone-950/85 border border-stone-800 rounded-3xl p-6 sm:p-12 text-center shadow-sm select-none">
+                            <h3 className="font-mono text-base text-white block mb-2 font-bold uppercase">
                               NO MATCHING REVIEWS FOUND
-                            </span>
-                            <p className="font-sans text-stone-400 italic">
+                            </h3>
+                            <p className="font-sans text-stone-200 italic">
                               "Try typing a different keyword or category, or
                               click clear to show all reviews!"
                             </p>
