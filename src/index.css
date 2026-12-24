@@ -60,6 +60,12 @@ body {
   color: #2b2724;
 }
 
+/* Keyboard focus ring: white then black, so it shows on every background */
+:focus-visible {
+  outline: 3px solid #ffffff !important;
+  box-shadow: 0 0 0 6px #09090b !important;
+}
+
 /* CRT monitor effect scanlines */
 .crt-lines {
   position: relative;
@@ -87,3 +93,14 @@ body {
   text-rendering: geometricPrecision !important;
 }
 
+/* People who ask their device for less motion get almost none */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

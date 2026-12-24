@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useCallback, useEffect, useState, useRef } from "react";
 import {
   Loader2,
   ArrowLeft,
@@ -9,13 +9,12 @@ import {
   Calendar,
   Award,
   Trash,
-  Sparkles,
   CheckCircle,
   Layers,
   Play,
   MoreVertical,
 } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { INITIAL_BLOG_DATA, replaceDeadPosters } from "./data/blogData";
 import { KoolAidMascot } from "./components/KoolAidMascot";
 
@@ -76,10 +75,17 @@ const RANDOM_TITLES = {
   ],
 };
 
+// Shuffles random letters into the real text once, like an old arcade screen.
+// People who ask their device for less motion just see the text.
 const ScrambleText = ({ text }) => {
   const [displayText, setDisplayText] = useState(text);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
+    if (reduceMotion) {
+      setDisplayText(text);
+      return;
+    }
     let frame = 0;
     const step = Math.max(1, Math.floor(text.length / 15));
     const interval = setInterval(() => {
@@ -104,7 +110,7 @@ const ScrambleText = ({ text }) => {
       }
     }, 40);
     return () => clearInterval(interval);
-  }, [text]);
+  }, [text, reduceMotion]);
 
   return <span className="font-pressstart tracking-tight">{displayText}</span>;
 };
@@ -548,10 +554,22 @@ const getGameTheme = (gameTitle) => {
   };
 };
 
-// Shows the Desk (the editing tools) only while running "npm run dev".
-// The live site is static, so its edits and searches would go nowhere there.
+// The nearly solid cream panel that sits behind text on top of poster art.
+// It keeps words readable whatever the art behind them looks like.
+const READING_PANEL = "bg-[#FFFDF7]/95 border-2 rounded-2xl";
+
+// Shows the Desk (the editing tools) and the "Search & Track Upcoming" boxes
+// only while running "npm run dev". They need our server, and the live site is
+// static, so they can't work there.
 // This is tidiness, not access control: never rely on it to protect anything.
-const SHOW_DESK = import.meta.env.DEV;
+const SHOW_DEV_TOOLS = import.meta.env.DEV;
+
+// The kinds of review people can filter by.
+const REVIEW_CATEGORIES = [
+  { id: "game", label: "Games 🎮" },
+  { id: "movie", label: "Movies 🎬" },
+  { id: "show", label: "TV Shows 📺" },
+];
 
 export default function App() {
   // Core Blog Data
@@ -840,15 +858,102 @@ export default function App() {
     }
   };
 
-  // Randomize among ALREADY DONE reviews
+  // Only offer categories that have at least one review.
+  const availableCategories = REVIEW_CATEGORIES.filter((category) =>
+    blogData.reviews.some((r) => (r.category || "game") === category.id),
+  );
+  const activeFilters = availableCategories.filter((category) =>
+    selectedFilters.includes(category.id),
+  );
+
+  // Turns one category on or off and shows the list, so the change is visible.
+  const handleToggleFilter = (id) => {
+    setSelectedFilters((current) =>
+      current.includes(id) ? current.filter((f) => f !== id) : [...current, id],
+    );
+    setActiveSection("reviews");
+    setSelectedReviewId(null);
+  };
+
+  // True right after a swipe on the Playing / Watching switch.
+  const swipedRef = useRef(false);
+
+  const filterMenuRef = useRef(null);
+  const filterButtonRef = useRef(null);
+
+  // Closes the filter menu on Escape or on a click anywhere outside it.
+  useEffect(() => {
+    if (!isFilterDropdownOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key !== "Escape") return;
+      setIsFilterDropdownOpen(false);
+      filterButtonRef.current?.focus();
+    };
+    const handlePointerDown = (e) => {
+      if (!filterMenuRef.current?.contains(e.target))
+        setIsFilterDropdownOpen(false);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [isFilterDropdownOpen]);
+
+  // The review being closed, so the list can put focus back on its card.
+  const returnFocusIdRef = useRef(null);
+  // The heading of the review that is open right now, if any.
+  const reviewHeadingRef = useRef(null);
+
+  // Takes the reader to the top of the open review and moves focus to its
+  // heading, so keyboard and screen reader users land in the right place.
+  const showReviewTop = useCallback((heading) => {
+    heading.closest("article")?.scrollIntoView({ block: "start" });
+    heading.focus({ preventScroll: true });
+  }, []);
+
+  // React calls this when an opened review's heading appears or goes away.
+  const handleReviewHeading = useCallback(
+    (heading) => {
+      reviewHeadingRef.current = heading;
+      if (heading) showReviewTop(heading);
+    },
+    [showReviewTop],
+  );
+
+  // React calls this when the list appears. After "Back to Reviews" it returns
+  // focus to the card that was open, or to the list if that card is filtered out.
+  const handleReviewList = useCallback((list) => {
+    if (!list || !returnFocusIdRef.current) return;
+    const id = CSS.escape(returnFocusIdRef.current);
+    returnFocusIdRef.current = null;
+    const target = list.querySelector(`[data-review-id="${id}"]`) || list;
+    target.scrollIntoView({ block: target === list ? "start" : "center" });
+    target.focus({ preventScroll: true });
+  }, []);
+
+  // Closes the open review and remembers which card to go back to.
+  const handleCloseReview = () => {
+    returnFocusIdRef.current = selectedReviewId;
+    setSelectedReviewId(null);
+  };
+
+  // Randomize among ALREADY DONE reviews, skipping the one already open.
   const handleRandomDoneReview = () => {
     const reviews = blogData.reviews || [];
     if (reviews.length === 0) {
       alert("No done reviews yet! Add one first.");
       return;
     }
-    const randomIndex = Math.floor(Math.random() * reviews.length);
-    setSelectedReviewId(reviews[randomIndex].id);
+    const others = reviews.filter((r) => r.id !== selectedReviewId);
+    if (others.length === 0) {
+      // The only review is already open, so just go back to its top.
+      if (reviewHeadingRef.current) showReviewTop(reviewHeadingRef.current);
+      return;
+    }
+    const randomIndex = Math.floor(Math.random() * others.length);
+    setSelectedReviewId(others[randomIndex].id);
   };
 
   // Search upcoming items via the Gemini endpoint
@@ -872,16 +977,6 @@ export default function App() {
       });
       const data = await response.json();
       if (data.title) {
-        let parsedRT = "92%";
-        if (data.rating) {
-          const numMatch = data.rating.match(/([\d.]+)/);
-          if (numMatch) {
-            const val = parseFloat(numMatch[1]);
-            if (val <= 5) parsedRT = Math.round((val / 5) * 100) + "%";
-            else if (val <= 10) parsedRT = Math.round((val / 10) * 100) + "%";
-            else if (val <= 100) parsedRT = Math.round(val) + "%";
-          }
-        }
         setUpcomingPreview({
           id: "up_temp",
           title: data.title,
@@ -893,7 +988,6 @@ export default function App() {
           imageUrl: data.imageUrl || undefined,
           developer: data.developer || "N/A",
           hypeScore: data.rating || "9.0/10",
-          rottenTomatoes: parsedRT,
         });
       } else {
         alert("Could not find any results for that title. Try another search!");
@@ -921,7 +1015,6 @@ export default function App() {
       imageUrl: upcomingPreview.imageUrl,
       developer: upcomingPreview.developer,
       hypeScore: upcomingPreview.hypeScore,
-      rottenTomatoes: upcomingPreview.rottenTomatoes,
       notes: upcomingNote.trim() || undefined,
     };
 
@@ -1293,18 +1386,22 @@ export default function App() {
                     "3px 3px 0px #09090b, -3px -3px 0px #09090b, 3px -3px 0px #09090b, -3px 3px 0px #09090b, 0px 3px 0px #09090b, 0px -3px 0px #09090b, 3px 0px 0px #09090b, -3px 0px 0px #09090b, 6px 6px 0px #ef4444",
                 }}
               >
-                <ScrambleText text="KOOL-AID" />
+                {/* Screen readers get the plain name, not the scramble. */}
+                <span className="sr-only">Kool-Aid</span>
+                <span aria-hidden="true">
+                  <ScrambleText text="KOOL-AID" />
+                </span>
               </h1>
             </div>
 
-            <div className="text-[10px] font-mono text-stone-500 uppercase tracking-widest text-center md:text-right mt-1 font-bold">
+            <div className="text-[11px] font-mono text-stone-600 uppercase tracking-widest text-center md:text-right mt-1 font-bold">
               EST. 2026 // 2D PIXEL JOURNAL
             </div>
           </div>
 
           {/* Interactive Mascot Color Mixer (2D Minimal Retro Bar) */}
           <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 text-xs bg-white border-2 border-stone-950 p-3 rounded-xl shadow-[3px_3px_0px_0px_#09090b]">
-            <span className="font-pressstart text-[8px] text-stone-500 mr-2 uppercase tracking-tight">
+            <span className="font-pressstart text-[10px] leading-normal text-stone-600 mr-2 uppercase tracking-tight">
               Mix Loud Kid Colors:
             </span>
             <div className="flex flex-wrap gap-2">
@@ -1312,10 +1409,11 @@ export default function App() {
                 <button
                   key={preset.id}
                   onClick={() => handleSelectPreset(preset.id)}
-                  className={`px-3 py-1.5 rounded-lg border-2 text-[9px] font-pressstart uppercase transition-all duration-150 cursor-pointer ${
+                  aria-pressed={selectedPresetId === preset.id}
+                  className={`px-3 min-h-11 rounded-lg border-2 text-[10px] font-pressstart uppercase transition-all duration-150 cursor-pointer ${
                     selectedPresetId === preset.id
                       ? "border-stone-950 text-stone-950 bg-stone-100 shadow-[1px_1px_0px_0px_#000]"
-                      : "border-stone-200 text-stone-500 hover:text-stone-800 hover:bg-stone-50 bg-white"
+                      : "border-stone-200 text-stone-600 hover:text-stone-800 hover:bg-stone-50 bg-white"
                   }`}
                 >
                   <span
@@ -1340,60 +1438,56 @@ export default function App() {
 
           return (
             <div className="flex flex-col gap-4">
-              {/* Sliding Tactical Shader Switch */}
+              {/* Playing / Watching switch: tap a half, or swipe across it */}
               <div className="flex justify-center md:justify-start">
-                <div className="relative flex items-center bg-stone-900 border-3 border-stone-950 rounded-2xl p-1 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] h-12 w-64 select-none">
-                  {/* Left Half: Playing */}
-                  <button
-                    onClick={() => setCurrentMediaMode("playing")}
-                    className={`flex-1 text-center font-mono text-[10px] font-black z-10 transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
-                      isPlaying
-                        ? "text-white"
-                        : "text-stone-500 hover:text-stone-300"
-                    }`}
-                  >
-                    <Gamepad2 className="w-4 h-4" />
-                    PLAYING
-                  </button>
-
-                  {/* Right Half: Watching */}
-                  <button
-                    onClick={() => setCurrentMediaMode("watching")}
-                    className={`flex-1 text-center font-mono text-[10px] font-black z-10 transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
-                      !isPlaying
-                        ? "text-white"
-                        : "text-stone-500 hover:text-stone-300"
-                    }`}
-                  >
-                    <Tv className="w-4 h-4" />
-                    WATCHING
-                  </button>
-
-                  {/* Tactile Slidable Shader Thumb with Grab Handlers */}
+                <motion.div
+                  role="group"
+                  aria-label="Show what I'm playing or watching"
+                  onPointerDownCapture={() => {
+                    swipedRef.current = false;
+                  }}
+                  onPanEnd={(event, info) => {
+                    if (Math.abs(info.offset.x) < 30) return;
+                    swipedRef.current = true;
+                    setCurrentMediaMode(
+                      info.offset.x > 0 ? "watching" : "playing",
+                    );
+                  }}
+                  onClickCapture={(e) => {
+                    // The click that ends a swipe must not undo the swipe.
+                    if (swipedRef.current) e.stopPropagation();
+                    swipedRef.current = false;
+                  }}
+                  className="relative flex items-stretch bg-stone-900 border-3 border-stone-950 rounded-2xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] h-[50px] w-64 select-none touch-pan-y"
+                >
+                  {/* The coloured thumb sits behind the words */}
                   <motion.div
-                    drag="x"
-                    dragConstraints={{ left: 0, right: 120 }}
-                    dragElastic={0.05}
-                    dragMomentum={false}
-                    animate={{ x: isPlaying ? 2 : 122 }}
-                    onDragEnd={(event, info) => {
-                      if (isPlaying && info.offset.x > 30) {
-                        setCurrentMediaMode("watching");
-                      } else if (!isPlaying && info.offset.x < -30) {
-                        setCurrentMediaMode("playing");
-                      }
-                    }}
-                    className="absolute left-1 w-28 h-8 rounded-xl bg-gradient-to-r from-red-500 to-amber-500 border-2 border-stone-950 flex items-center justify-center cursor-grab active:cursor-grabbing shadow-[2px_2px_0px_#000] z-20"
-                    title="Slide to switch mode!"
-                  >
-                    {/* Retro ridges */}
-                    <div className="flex gap-1">
-                      <div className="w-1 h-3.5 bg-stone-950/40 rounded-full" />
-                      <div className="w-1 h-3.5 bg-stone-950/40 rounded-full" />
-                      <div className="w-1 h-3.5 bg-stone-950/40 rounded-full" />
-                    </div>
-                  </motion.div>
-                </div>
+                    aria-hidden="true"
+                    initial={false}
+                    animate={{ x: isPlaying ? 0 : 125 }}
+                    className="absolute left-1 top-1 bottom-1 w-[117px] rounded-xl bg-gradient-to-r from-red-500 to-amber-500 border-2 border-stone-950"
+                  />
+
+                  {[
+                    { mode: "playing", label: "PLAYING", Icon: Gamepad2 },
+                    { mode: "watching", label: "WATCHING", Icon: Tv },
+                  ].map(({ mode, label, Icon }) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={currentMediaMode === mode}
+                      onClick={() => setCurrentMediaMode(mode)}
+                      className={`relative z-10 flex-1 rounded-xl font-mono text-xs font-black transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                        currentMediaMode === mode
+                          ? "text-stone-950"
+                          : "text-stone-300 hover:text-white"
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" aria-hidden="true" />
+                      {label}
+                    </button>
+                  ))}
+                </motion.div>
               </div>
 
               {/* The Hero Display Board */}
@@ -1414,22 +1508,22 @@ export default function App() {
                   <div className="absolute inset-0 z-0 overflow-hidden select-none pointer-events-none">
                     <img
                       src={activeItem.imageUrl}
-                      alt="Poster Background"
+                      alt=""
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover opacity-[0.68] filter saturate-[1.25] contrast-[1.05] transition-all duration-700 group-hover:scale-105 group-hover:translate-x-1 group-hover:translate-y-1 group-hover:opacity-[0.78]"
                     />
-
-                    <div className="absolute inset-0 bg-gradient-to-r from-white/92 via-white/55 to-white/10" />
                   </div>
                 )}
 
                 {/* Left: Text Details */}
-                <div className="relative z-10 flex-1 flex flex-col gap-3.5 w-full">
+                <div
+                  className={`relative z-10 flex-1 flex flex-col gap-3.5 w-full p-4 md:p-5 ${READING_PANEL} ${activeTheme.textColor}`}
+                  style={{ borderColor: activeTheme.accentColorRaw }}
+                >
                   <div className="flex items-center gap-3">
                     <div
                       style={{
                         borderColor: `${activeTheme.accentColorRaw}33`,
-                        color: activeTheme.accentColorRaw,
                         backgroundColor: `${activeTheme.accentColorRaw}10`,
                       }}
                       className="p-1.5 border rounded-lg shrink-0"
@@ -1440,11 +1534,10 @@ export default function App() {
                         <Tv className="w-5 h-5" />
                       )}
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span
-                          className="text-[9px] font-mono uppercase tracking-widest font-black block"
-                          style={{ color: activeTheme.accentColorRaw }}
+                          className="text-[11px] font-mono uppercase tracking-widest font-black block"
                         >
                           {isPlaying
                             ? "CURRENTLY PLAYING"
@@ -1458,8 +1551,7 @@ export default function App() {
                         />
                       </div>
                       <h2
-                        style={{ color: activeTheme.accentColorRaw }}
-                        className={`font-black text-2xl md:text-3xl uppercase mt-0.5 tracking-tight ${activeTheme.headingFont}`}
+                        className={`font-black text-xl sm:text-2xl md:text-3xl uppercase break-words mt-0.5 tracking-tight ${activeTheme.headingFont}`}
                       >
                         {activeItem.title}
                       </h2>
@@ -1469,38 +1561,34 @@ export default function App() {
                   {/* Badges row */}
                   <div className="flex flex-wrap gap-x-4 gap-y-2 mt-1">
                     <div
-                      className="flex items-center gap-2 font-mono text-[11px] border-b pb-0.5"
+                      className="flex items-center gap-2 font-mono text-xs border-b pb-0.5"
                       style={{ borderColor: `${activeTheme.accentColorRaw}22` }}
                     >
                       <span
-                        className="font-bold opacity-75"
-                        style={{ color: activeTheme.accentColorRaw }}
+                        className="font-bold"
                       >
                         {isPlaying ? "PLATFORM:" : "STREAMING ON:"}
                       </span>
                       <span
                         className="font-bold tracking-wide uppercase"
-                        style={{ color: activeTheme.accentColorRaw }}
                       >
                         {activeItem.platform}
                       </span>
                     </div>
                     {activeItem.hours && (
                       <div
-                        className="flex items-center gap-2 font-mono text-[11px] border-b pb-0.5"
+                        className="flex items-center gap-2 font-mono text-xs border-b pb-0.5"
                         style={{
                           borderColor: `${activeTheme.accentColorRaw}22`,
                         }}
                       >
                         <span
-                          className="font-bold opacity-75"
-                          style={{ color: activeTheme.accentColorRaw }}
+                          className="font-bold"
                         >
                           {isPlaying ? "TIME INVESTED:" : "PROGRESS:"}
                         </span>
                         <span
                           className="font-bold tracking-wide uppercase"
-                          style={{ color: activeTheme.accentColorRaw }}
                         >
                           {activeItem.hours}
                         </span>
@@ -1508,20 +1596,18 @@ export default function App() {
                     )}
                     {activeItem.rating && (
                       <div
-                        className="flex items-center gap-2 font-mono text-[11px] border-b pb-0.5"
+                        className="flex items-center gap-2 font-mono text-xs border-b pb-0.5"
                         style={{
                           borderColor: `${activeTheme.accentColorRaw}22`,
                         }}
                       >
                         <span
-                          className="font-bold opacity-75"
-                          style={{ color: activeTheme.accentColorRaw }}
+                          className="font-bold"
                         >
                           SCORE:
                         </span>
                         <span
                           className="font-bold tracking-wide uppercase"
-                          style={{ color: activeTheme.accentColorRaw }}
                         >
                           {activeItem.rating}
                         </span>
@@ -1529,10 +1615,9 @@ export default function App() {
                     )}
 
                     <span
-                      className="font-mono text-[9px] tracking-wider uppercase px-2 py-0.5 border rounded-full font-bold"
+                      className="font-mono text-[11px] tracking-wider uppercase px-2 py-0.5 border rounded-full font-bold"
                       style={{
                         borderColor: `${activeTheme.accentColorRaw}22`,
-                        color: activeTheme.accentColorRaw,
                         backgroundColor: `${activeTheme.accentColorRaw}0d`,
                       }}
                     >
@@ -1542,10 +1627,9 @@ export default function App() {
 
                   {activeItem.note && (
                     <p
-                      className={`text-xs leading-relaxed max-w-xl select-text border-l-2 pl-3 mt-1 italic ${activeTheme.bodyFont}`}
+                      className={`text-sm leading-relaxed max-w-xl select-text border-l-2 pl-3 mt-1 italic ${activeTheme.bodyFont}`}
                       style={{
                         borderLeftColor: activeTheme.accentColorRaw,
-                        color: activeTheme.accentColorRaw,
                       }}
                     >
                       "{activeItem.note}"
@@ -1577,7 +1661,7 @@ export default function App() {
 
         {/* ADMIN MANAGEMENT HUB (When active) */}
         <AnimatePresence>
-          {SHOW_DESK && showAdmin && (
+          {SHOW_DEV_TOOLS && showAdmin && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
@@ -2036,65 +2120,61 @@ export default function App() {
             setActiveSection("reviews");
             setSelectedReviewId(null);
           }}
-          className="flex flex-col sm:flex-row gap-3 items-center w-full bg-stone-900 border-3 border-stone-950 rounded-3xl p-4 shadow-[6px_6px_0px_0px_#09090b]"
+          className="flex flex-col lg:flex-row gap-3 lg:items-center w-full bg-stone-900 border-3 border-stone-950 rounded-3xl p-4 shadow-[6px_6px_0px_0px_#09090b]"
         >
-          <div className="relative flex-1 w-full flex items-center gap-2">
-            <div className="relative flex-1 group">
-              <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-stone-500 transition-colors duration-300 group-hover:text-[#ef4444] group-focus-within:text-[#ef4444] pointer-events-none z-10" />
+          <div className="relative flex-1 w-full min-w-0 flex items-center gap-2">
+            <div className="relative flex-1 min-w-0 group">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-500 transition-colors duration-300 group-hover:text-[#ef4444] group-focus-within:text-[#ef4444] pointer-events-none z-10" />
               <input
-                placeholder="Search done reviews by title, content, or genre..."
+                aria-label="Search done reviews by title or content"
+                placeholder="Search"
                 value={reviewsSearchQuery}
                 onChange={(e) => setReviewsSearchQuery(e.target.value)}
-                className="w-full text-xs font-mono pl-10 pr-4 py-3 bg-white border-2 border-stone-300 rounded-xl text-stone-900 placeholder-stone-500 focus:outline-none focus:ring-0 transition-all duration-150 hover:bg-stone-50 hover:border-stone-400 focus:bg-white focus:border-[#ef4444]"
+                className="w-full text-base lg:text-sm font-mono pl-10 pr-4 py-3 bg-white border-2 border-stone-300 rounded-xl text-stone-900 placeholder-stone-500 focus:outline-none focus:ring-0 transition-all duration-150 hover:bg-stone-50 hover:border-stone-400 focus:bg-white focus:border-[#ef4444]"
               />
             </div>
 
             {/* Filter Button (Three Dots) with Popover Dropdown */}
-            <div className="relative shrink-0">
+            <div className="relative shrink-0" ref={filterMenuRef}>
               <button
                 type="button"
+                ref={filterButtonRef}
                 onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)}
-                className={`p-3 border-2 rounded-xl cursor-pointer transition-all flex items-center justify-center bg-white border-stone-300 hover:border-stone-450 ${isFilterDropdownOpen ? "text-[#ef4444] border-[#ef4444] bg-red-50" : "text-stone-700 hover:text-stone-900"} active:translate-x-[1px] active:translate-y-[1px]`}
+                className={`relative w-12 h-12 border-2 rounded-xl cursor-pointer transition-all flex items-center justify-center bg-white border-stone-300 ${isFilterDropdownOpen || activeFilters.length > 0 ? "text-[#ef4444] border-[#ef4444] bg-red-50" : "text-stone-700 hover:text-stone-900"} active:translate-x-[1px] active:translate-y-[1px]`}
                 title="Filters"
+                aria-label={
+                  activeFilters.length > 0
+                    ? `Filters, ${activeFilters.length} on`
+                    : "Filters"
+                }
+                aria-expanded={isFilterDropdownOpen}
               >
                 <MoreVertical className="w-4 h-4" />
+                {activeFilters.length > 0 && (
+                  <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-stone-950 border-2 border-white text-white text-[11px] font-mono font-bold flex items-center justify-center">
+                    {activeFilters.length}
+                  </span>
+                )}
               </button>
 
               {/* Dropdown Menu */}
               {isFilterDropdownOpen && (
                 <div className="absolute right-0 mt-2 w-48 bg-white border-3 border-stone-950 rounded-2xl shadow-[6px_6px_0px_0px_#09090b] p-3.5 z-30 flex flex-col gap-2">
-                  <span className="font-pressstart text-[7px] text-stone-400 uppercase tracking-wider block border-b border-stone-200 pb-1.5 mb-1 select-none">
+                  <span className="font-pressstart text-[10px] text-stone-700 uppercase tracking-wider block border-b border-stone-200 pb-1.5 mb-1 select-none">
                     Filter By:
                   </span>
-                  {[
-                    { id: "game", label: "Games 🎮" },
-                    { id: "movie", label: "Movies 🎬" },
-                    { id: "show", label: "TV Shows 📺" },
-                  ].map((category) => {
+                  {availableCategories.map((category) => {
                     const isChecked = selectedFilters.includes(category.id);
                     return (
                       <label
                         key={category.id}
-                        className="flex items-center gap-2.5 px-1 py-1 hover:bg-stone-100 rounded-lg cursor-pointer text-xs font-mono text-stone-700 hover:text-stone-950 select-none"
+                        className="flex items-center gap-2.5 px-1 min-h-11 hover:bg-stone-100 rounded-lg cursor-pointer text-sm font-mono text-stone-700 hover:text-stone-950 select-none"
                       >
                         <input
                           type="checkbox"
                           checked={isChecked}
-                          onChange={() => {
-                            if (isChecked) {
-                              setSelectedFilters(
-                                selectedFilters.filter(
-                                  (f) => f !== category.id,
-                                ),
-                              );
-                            } else {
-                              setSelectedFilters([
-                                ...selectedFilters,
-                                category.id,
-                              ]);
-                            }
-                          }}
-                          className="rounded border-stone-300 text-red-600 bg-white focus:ring-0 cursor-pointer accent-red-600 w-3.5 h-3.5"
+                          onChange={() => handleToggleFilter(category.id)}
+                          className="rounded border-stone-300 text-red-600 bg-white focus:ring-0 cursor-pointer accent-red-600 w-5 h-5"
                         />
 
                         {category.label}
@@ -2106,22 +2186,25 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex gap-2 w-full sm:w-auto shrink-0">
+          <div className="flex flex-wrap gap-2 w-full lg:w-auto shrink-0">
             <button
               type="submit"
-              className="flex-1 sm:flex-none px-5 py-3 border-3 text-[10px] font-pressstart uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none bg-[#ef4444] border-stone-950 text-black shadow-[4px_4px_0px_0px_#09090b] hover:border-blue-600 hover:shadow-[4px_4px_0px_0px_#2563eb]"
+              className="flex-1 lg:flex-none px-3 sm:px-5 min-h-12 whitespace-nowrap border-3 text-[10px] font-pressstart uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none bg-[#ef4444] border-stone-950 text-black shadow-[4px_4px_0px_0px_#09090b] hover:border-blue-600 hover:shadow-[4px_4px_0px_0px_#2563eb]"
             >
-              🔍 Search
+              <span aria-hidden="true">🔍</span> Search
             </button>
 
-            {(appliedSearchQuery || reviewsSearchQuery) && (
+            {(appliedSearchQuery ||
+              reviewsSearchQuery ||
+              activeFilters.length > 0) && (
               <button
                 type="button"
                 onClick={() => {
                   setReviewsSearchQuery("");
                   setAppliedSearchQuery("");
+                  setSelectedFilters([]);
                 }}
-                className="px-4 py-3 border-3 text-[10px] font-pressstart uppercase tracking-wider rounded-xl transition-all cursor-pointer bg-white border-stone-950 text-stone-900 shadow-[4px_4px_0px_0px_#09090b] hover:bg-stone-100"
+                className="flex-1 lg:flex-none px-3 sm:px-4 min-h-12 border-3 text-[10px] font-pressstart uppercase tracking-wider rounded-xl transition-all cursor-pointer bg-white border-stone-950 text-stone-900 shadow-[4px_4px_0px_0px_#09090b] hover:bg-stone-100"
               >
                 Clear
               </button>
@@ -2133,20 +2216,24 @@ export default function App() {
                 handleRandomDoneReview();
                 setActiveSection("reviews");
               }}
-              className="flex-1 sm:flex-none px-5 py-3 border-3 text-[10px] font-pressstart uppercase tracking-wider rounded-xl shrink-0 transition-all cursor-pointer flex items-center justify-center gap-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none bg-[#FCF6E5] border-stone-950 text-stone-900 shadow-[4px_4px_0px_0px_#09090b] hover:border-blue-600 hover:shadow-[4px_4px_0px_0px_#2563eb]"
+              className="flex-1 lg:flex-none px-3 sm:px-5 min-h-12 whitespace-nowrap border-3 text-[10px] font-pressstart uppercase tracking-wider rounded-xl shrink-0 transition-all cursor-pointer flex items-center justify-center gap-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none bg-[#FCF6E5] border-stone-950 text-stone-900 shadow-[4px_4px_0px_0px_#09090b] hover:border-blue-600 hover:shadow-[4px_4px_0px_0px_#2563eb]"
             >
-              🎲 Surprise
+              <span aria-hidden="true">🎲</span> Surprise
             </button>
           </div>
         </form>
 
         {/* 3. CLEAN SECTIONS NAVIGATION TABS (STYLISH 2D COZY RETRO TABS) */}
-        <nav className="flex select-none flex-wrap md:flex-nowrap gap-3.5 text-sm mt-4 overflow-x-auto pb-2">
+        <nav
+          aria-label="Sections"
+          className="flex select-none flex-wrap gap-3 text-sm mt-4 pb-2"
+        >
           <button
             onClick={() => {
               setActiveSection("reviews");
               setSelectedReviewId(null);
             }}
+            aria-current={activeSection === "reviews" ? "true" : undefined}
             style={{
               backgroundColor:
                 activeSection === "reviews"
@@ -2154,9 +2241,9 @@ export default function App() {
                   : "#1c1917",
               borderColor: "#09090b",
             }}
-            className={`px-4 py-3.5 font-display font-black text-[10px] uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
+            className={`px-4 lg:px-3 py-3.5 font-display font-black text-xs uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
               activeSection === "reviews"
-                ? "text-white"
+                ? "text-stone-950"
                 : "text-stone-300 hover:text-white hover:bg-stone-800"
             }`}
           >
@@ -2168,6 +2255,7 @@ export default function App() {
               setActiveSection("upcoming-games");
               setSelectedReviewId(null);
             }}
+            aria-current={activeSection === "upcoming-games" ? "true" : undefined}
             style={{
               backgroundColor:
                 activeSection === "upcoming-games"
@@ -2175,9 +2263,9 @@ export default function App() {
                   : "#1c1917",
               borderColor: "#09090b",
             }}
-            className={`px-4 py-3.5 font-display font-black text-[10px] uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
+            className={`px-4 lg:px-3 py-3.5 font-display font-black text-xs uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
               activeSection === "upcoming-games"
-                ? "text-white"
+                ? "text-stone-950"
                 : "text-stone-300 hover:text-white hover:bg-stone-800"
             }`}
           >
@@ -2189,6 +2277,7 @@ export default function App() {
               setActiveSection("upcoming-shows");
               setSelectedReviewId(null);
             }}
+            aria-current={activeSection === "upcoming-shows" ? "true" : undefined}
             style={{
               backgroundColor:
                 activeSection === "upcoming-shows"
@@ -2196,9 +2285,9 @@ export default function App() {
                   : "#1c1917",
               borderColor: "#09090b",
             }}
-            className={`px-4 py-3.5 font-display font-black text-[10px] uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
+            className={`px-4 lg:px-3 py-3.5 font-display font-black text-xs uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
               activeSection === "upcoming-shows"
-                ? "text-white"
+                ? "text-stone-950"
                 : "text-stone-300 hover:text-white hover:bg-stone-800"
             }`}
           >
@@ -2210,6 +2299,7 @@ export default function App() {
               setActiveSection("upcoming-movies");
               setSelectedReviewId(null);
             }}
+            aria-current={activeSection === "upcoming-movies" ? "true" : undefined}
             style={{
               backgroundColor:
                 activeSection === "upcoming-movies"
@@ -2217,9 +2307,9 @@ export default function App() {
                   : "#1c1917",
               borderColor: "#09090b",
             }}
-            className={`px-4 py-3.5 font-display font-black text-[10px] uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
+            className={`px-4 lg:px-3 py-3.5 font-display font-black text-xs uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
               activeSection === "upcoming-movies"
-                ? "text-white"
+                ? "text-stone-950"
                 : "text-stone-300 hover:text-white hover:bg-stone-800"
             }`}
           >
@@ -2237,13 +2327,17 @@ export default function App() {
                   /* REVIEWS LIST VIEWS (CLEAN PUBLICATION GRID) */
                   <motion.div
                     key="list"
+                    ref={handleReviewList}
+                    tabIndex={-1}
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     className="grid grid-cols-1 gap-6"
                   >
+                    <h2 className="sr-only">Done reviews</h2>
+
                     {/* Instant review generator search bar (Only visible to admin) */}
-                    {SHOW_DESK && showAdmin && (
+                    {SHOW_DEV_TOOLS && showAdmin && (
                       <div className="bg-[#FCF6E5] border-3 border-stone-950 rounded-3xl p-5 flex flex-col gap-4 shadow-[6px_6px_0px_0px_#09090b] hover:shadow-[6px_6px_0px_0px_#facc15] hover:border-yellow-400 text-stone-900 transition-all duration-300">
                         <span className="font-pressstart text-[8px] text-[#ef4444] block select-none uppercase tracking-widest">
                           AI Review Essay Generator (Admin Only)
@@ -2253,6 +2347,7 @@ export default function App() {
                             <div className="relative flex-1 group">
                               <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-stone-500 transition-colors duration-300 group-hover:text-[#ef4444] group-focus-within:text-[#ef4444] pointer-events-none z-10" />
                               <input
+                                aria-label="Title for the AI review"
                                 placeholder="Write a game, movie, or show title to write an AI review essay..."
                                 value={userInput}
                                 onChange={(e) => setUserInput(e.target.value)}
@@ -2282,13 +2377,34 @@ export default function App() {
                       </div>
                     )}
 
+                    {/* Shows which filters are on; tapping one turns it off. */}
+                    {activeFilters.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-2 font-mono text-sm font-bold text-white">
+                        <span>Showing:</span>
+                        {activeFilters.map((category) => (
+                          <button
+                            key={category.id}
+                            type="button"
+                            onClick={() => handleToggleFilter(category.id)}
+                            aria-label={`Remove filter: ${category.label}`}
+                            className="min-h-11 px-4 flex items-center gap-2 bg-[#FCF6E5] text-stone-950 border-3 border-stone-950 rounded-xl cursor-pointer hover:bg-white"
+                          >
+                            {category.label}
+                            <X className="w-4 h-4" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
                     {/* Done Reviews List Container */}
 
                     {(() => {
                       const filteredReviews = blogData.reviews.filter((rev) => {
                         if (
-                          selectedFilters.length > 0 &&
-                          !selectedFilters.includes(rev.category || "game")
+                          activeFilters.length > 0 &&
+                          !activeFilters.some(
+                            (f) => f.id === (rev.category || "game"),
+                          )
                         ) {
                           return false;
                         }
@@ -2318,11 +2434,11 @@ export default function App() {
 
                       if (filteredReviews.length === 0) {
                         return (
-                          <div className="bg-stone-950/40 border border-stone-800 rounded-3xl p-12 text-center shadow-sm select-none">
-                            <span className="font-mono text-xs text-stone-500 block mb-2 font-bold uppercase">
+                          <div className="bg-stone-950/85 border border-stone-800 rounded-3xl p-6 sm:p-12 text-center shadow-sm select-none">
+                            <h3 className="font-mono text-base text-white block mb-2 font-bold uppercase">
                               NO MATCHING REVIEWS FOUND
-                            </span>
-                            <p className="font-sans text-stone-400 italic">
+                            </h3>
+                            <p className="font-sans text-stone-200 italic">
                               "Try typing a different keyword or category, or
                               click clear to show all reviews!"
                             </p>
@@ -2361,6 +2477,9 @@ export default function App() {
                                 rotations[idx % rotations.length];
 
                               return (
+                                /* A mouse click anywhere on the card opens it. The
+                                   title is a real button for the keyboard; its
+                                   click bubbles up here, so it runs only once. */
                                 <article
                                   key={rev.id}
                                   onClick={() => setSelectedReviewId(rev.id)}
@@ -2381,12 +2500,10 @@ export default function App() {
                                     <div className="absolute inset-0 z-0 select-none pointer-events-none transition-all duration-700 group-hover:scale-105 group-hover:translate-x-1 group-hover:translate-y-1">
                                       <img
                                         src={rev.imageUrl}
-                                        alt={`${rev.gameTitle} Poster`}
+                                        alt=""
                                         referrerPolicy="no-referrer"
                                         className="w-full h-full object-cover opacity-[0.68] filter saturate-[1.25] contrast-[1.05] transition-all duration-700 group-hover:opacity-[0.78]"
                                       />
-
-                                      <div className="absolute inset-0 bg-gradient-to-r from-white/92 via-white/55 to-white/10 pointer-events-none z-0" />
                                     </div>
                                   )}
 
@@ -2409,26 +2526,22 @@ export default function App() {
                                       </div>
                                     )}
 
-                                    <div className="flex-1 flex flex-col gap-2 min-w-0 w-full text-left">
-                                      <div className="flex items-center gap-2 flex-wrap text-[10px] font-mono select-none">
+                                    <div
+                                      className={`flex-1 flex flex-col gap-2 min-w-0 w-full text-left p-3 md:p-4 ${READING_PANEL} ${theme.textColor}`}
+                                      style={{ borderColor: theme.accentColorRaw }}
+                                    >
+                                      <div className="flex items-center gap-2 flex-wrap text-[11px] font-mono select-none">
                                         <span
                                           className="uppercase flex items-center gap-1 font-bold"
-                                          style={{
-                                            color: theme.accentColorRaw,
-                                          }}
                                         >
                                           <Calendar
                                             className="w-3 h-3"
-                                            style={{
-                                              color: theme.accentColorRaw,
-                                            }}
                                           />
                                           {rev.date}
                                         </span>
                                         <span
                                           className="px-2 py-0.5 rounded-lg font-bold uppercase border-2"
                                           style={{
-                                            color: theme.accentColorRaw,
                                             backgroundColor: `${theme.accentColorRaw}0d`,
                                             borderColor: theme.accentColorRaw,
                                           }}
@@ -2441,23 +2554,24 @@ export default function App() {
                                           : {rev.gameTitle}
                                         </span>
                                         <span
-                                          className="font-bold opacity-75 uppercase tracking-wider"
-                                          style={{
-                                            color: theme.accentColorRaw,
-                                          }}
+                                          className="font-bold uppercase tracking-wider"
                                         >
                                           {theme.themeName.split(" // ")[0]}
                                         </span>
                                       </div>
                                       <h3
-                                        className={`font-black text-xl md:text-2xl transition-colors uppercase leading-tight ${theme.headingFont}`}
-                                        style={{ color: theme.accentColorRaw }}
+                                        className={`font-black text-lg sm:text-xl md:text-2xl break-words transition-colors uppercase leading-tight ${theme.headingFont}`}
                                       >
-                                        {rev.title}
+                                        <button
+                                          type="button"
+                                          data-review-id={rev.id}
+                                          className="text-left uppercase cursor-pointer hover:underline rounded-md"
+                                        >
+                                          {rev.title}
+                                        </button>
                                       </h3>
                                       <p
-                                        className={`text-xs font-medium leading-relaxed max-w-2xl line-clamp-2 italic ${theme.bodyFont}`}
-                                        style={{ color: theme.accentColorRaw }}
+                                        className={`text-sm font-medium leading-relaxed max-w-2xl line-clamp-3 md:line-clamp-2 italic ${theme.bodyFont}`}
                                       >
                                         "{rev.summary}"
                                       </p>
@@ -2466,21 +2580,18 @@ export default function App() {
 
                                   <div className="flex items-center gap-3 self-end md:self-auto shrink-0 relative z-10 select-none">
                                     <span
-                                      className="border-2 rounded-xl text-[11px] font-mono font-black px-3 py-1.5 flex items-center gap-1 transition-all"
+                                      className={`${READING_PANEL} ${theme.textColor} text-xs font-mono font-black px-3 py-1.5 flex items-center gap-1 transition-all`}
                                       style={{
-                                        color: theme.accentColorRaw,
-                                        backgroundColor: `${theme.accentColorRaw}0d`,
                                         borderColor: theme.accentColorRaw,
                                         boxShadow: `2px 2px 0px 0px ${theme.accentColorRaw}33`,
                                       }}
                                     >
                                       <Award
                                         className="w-3.5 h-3.5 animate-bounce"
-                                        style={{ color: theme.accentColorRaw }}
                                       />
                                       {rev.rating}
                                     </span>
-                                    {SHOW_DESK && showAdmin && (
+                                    {SHOW_DEV_TOOLS && showAdmin && (
                                       <button
                                         onClick={(e) => {
                                           e.stopPropagation();
@@ -2531,10 +2642,10 @@ export default function App() {
                             className="w-4 h-4"
                             style={{ color: customMascot.liquidColor }}
                           />
-                          <h4 className="font-display font-black text-sm uppercase tracking-wider text-stone-100">
+                          <h3 className="font-display font-black text-sm uppercase tracking-wider text-stone-100">
                             Logged Previous Gameplays ({blogData.backlog.length}
                             )
-                          </h4>
+                          </h3>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           {blogData.backlog
@@ -2590,14 +2701,14 @@ export default function App() {
                                         {game.rating}
                                       </span>
                                     </div>
-                                    <h5 className="font-display font-black text-sm text-stone-900 group-hover:text-[#D06F52] transition-colors truncate">
+                                    <h4 className="font-display font-black text-sm text-stone-900 group-hover:text-[#D06F52] transition-colors truncate">
                                       {game.title}
-                                    </h5>
+                                    </h4>
                                     <p className="font-sans text-[11px] text-stone-500 line-clamp-1 italic mt-1">
                                       "{game.quickReview}"
                                     </p>
                                   </div>
-                                  {SHOW_DESK && showAdmin && (
+                                  {SHOW_DEV_TOOLS && showAdmin && (
                                     <button
                                       onClick={(e) => {
                                         e.stopPropagation();
@@ -2653,14 +2764,14 @@ export default function App() {
 
                     return (
                       <motion.article
-                        key="detail"
+                        key={`detail-${finalRev.id}`}
                         initial={{ opacity: 0, y: 15 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -15 }}
                         style={{
                           ...theme.bgStyle,
                         }}
-                        className="relative overflow-hidden border-2 border-stone-900 rounded-3xl p-6 md:p-10 flex flex-col gap-6 min-h-[500px] transition-all duration-500 shadow-[6px_6px_0px_0px_#1c1917]"
+                        className="relative overflow-hidden border-2 border-stone-900 rounded-3xl p-3 sm:p-6 md:p-10 flex flex-col gap-6 min-h-[500px] scroll-mt-4 transition-all duration-500 shadow-[6px_6px_0px_0px_#1c1917]"
                       >
                         {/* Dynamic atmospheric overlay */}
                         {theme.ambientOverlay}
@@ -2670,30 +2781,28 @@ export default function App() {
                           <div className="absolute inset-0 z-0 select-none pointer-events-none">
                             <img
                               src={finalRev.imageUrl}
-                              alt={`${finalRev.gameTitle} Poster`}
+                              alt=""
                               referrerPolicy="no-referrer"
                               className="w-full h-full object-cover opacity-[0.68] filter saturate-[1.25] contrast-[1.05]"
                             />
-
-                            {/* Gradient wash to ensure readability on left side */}
-                            <div className="absolute inset-0 bg-gradient-to-r from-white/92 via-white/55 to-white/10 pointer-events-none z-0" />
                           </div>
                         )}
 
-                        <div className="relative z-10 flex flex-col gap-6 w-full">
+                        <div
+                          className={`relative z-10 flex flex-col gap-6 w-full p-4 md:p-8 ${READING_PANEL} ${theme.textColor}`}
+                          style={{ borderColor: theme.accentColorRaw }}
+                        >
                           <button
-                            onClick={() => setSelectedReviewId(null)}
+                            onClick={handleCloseReview}
                             style={{
-                              color: theme.accentColorRaw,
                               backgroundColor: `${theme.accentColorRaw}0d`,
                               borderColor: theme.accentColorRaw,
                               boxShadow: `2px 2px 0px 0px ${theme.accentColorRaw}33`,
                             }}
-                            className="self-start flex items-center gap-1.5 font-sans text-[11px] font-bold cursor-pointer border-2 rounded-xl px-4 py-2 transition-all hover:opacity-90 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
+                            className="self-start flex items-center gap-1.5 font-sans text-sm font-bold cursor-pointer border-2 rounded-xl px-4 py-2 min-h-11 transition-all hover:opacity-90 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
                           >
                             <ArrowLeft
                               className="w-3.5 h-3.5"
-                              style={{ color: theme.accentColorRaw }}
                             />{" "}
                             Back to Reviews
                           </button>
@@ -2721,22 +2830,19 @@ export default function App() {
                               </div>
                             )}
 
-                            <div className="flex-1 flex flex-col gap-3 text-center md:text-left">
-                              <div className="flex items-center justify-center md:justify-start gap-2 flex-wrap select-none text-[10px] font-mono">
+                            <div className="flex-1 min-w-0 w-full flex flex-col gap-3 text-center md:text-left">
+                              <div className="flex items-center justify-center md:justify-start gap-2 flex-wrap select-none text-[11px] font-mono">
                                 <span
                                   className="uppercase flex items-center gap-1 font-bold"
-                                  style={{ color: theme.accentColorRaw }}
                                 >
                                   <Calendar
                                     className="w-3 h-3"
-                                    style={{ color: theme.accentColorRaw }}
                                   />
                                   {finalRev.date}
                                 </span>
                                 <span
                                   className="px-2 py-0.5 rounded-lg font-bold uppercase border-2"
                                   style={{
-                                    color: theme.accentColorRaw,
                                     borderColor: theme.accentColorRaw,
                                     backgroundColor: `${theme.accentColorRaw}0d`,
                                   }}
@@ -2751,29 +2857,27 @@ export default function App() {
                                 <span
                                   className="px-2 py-0.5 rounded-lg font-bold flex items-center gap-1 uppercase border-2"
                                   style={{
-                                    color: theme.accentColorRaw,
                                     borderColor: theme.accentColorRaw,
                                     backgroundColor: `${theme.accentColorRaw}0d`,
                                   }}
                                 >
                                   <Award
                                     className="w-3 h-3"
-                                    style={{ color: theme.accentColorRaw }}
                                   />{" "}
                                   Score {finalRev.rating}
                                 </span>
 
                                 <span
-                                  className="opacity-75 uppercase tracking-wider font-bold"
-                                  style={{ color: theme.accentColorRaw }}
+                                  className="uppercase tracking-wider font-bold"
                                 >
                                   {theme.themeName}
                                 </span>
                               </div>
 
                               <h2
-                                className={`font-black text-3xl md:text-4xl leading-tight uppercase tracking-tight ${theme.headingFont}`}
-                                style={{ color: theme.accentColorRaw }}
+                                ref={handleReviewHeading}
+                                tabIndex={-1}
+                                className={`font-black text-lg sm:text-3xl md:text-2xl lg:text-4xl break-words leading-tight uppercase tracking-tight ${theme.headingFont}`}
                               >
                                 {finalRev.title}
                               </h2>
@@ -2782,57 +2886,34 @@ export default function App() {
 
                           {/* Distraction-free Summary panel */}
                           <div
-                            className={`p-4 border-2 rounded-xl text-xs italic leading-relaxed ${theme.bodyFont}`}
+                            className={`p-4 border-2 rounded-xl text-sm italic leading-relaxed ${theme.bodyFont}`}
                             style={{
                               borderLeftWidth: "6px",
                               borderLeftColor: theme.accentColorRaw,
                               borderColor: theme.accentColorRaw,
-                              color: theme.accentColorRaw,
                               backgroundColor: `${theme.accentColorRaw}0d`,
                               boxShadow: `2px 2px 0px 0px ${theme.accentColorRaw}33`,
                             }}
                           >
                             <span
-                              className="font-mono text-[8px] uppercase font-black block mb-1"
-                              style={{ color: theme.accentColorRaw }}
+                              className="font-mono text-[11px] uppercase font-black block mb-1"
                             >
                               QUICK SYNOPSIS
                             </span>
                             "{finalRev.summary}"
                           </div>
 
-                          {/* Interactive highlights warning */}
+                          {/* The essay itself */}
                           <div
-                            className="p-3 text-[10px] font-sans leading-relaxed border-2 rounded-xl flex items-center gap-2 select-none"
-                            style={{
-                              borderColor: theme.accentColorRaw,
-                              color: theme.accentColorRaw,
-                              backgroundColor: `${theme.accentColorRaw}05`,
-                            }}
-                          >
-                            <Sparkles
-                              className="w-3.5 h-3.5 shrink-0 animate-pulse"
-                              style={{ color: theme.accentColorRaw }}
-                            />
-                            <span className={`font-medium ${theme.bodyFont}`}>
-                              Double-click or drag-highlight any word/phrase in
-                              the essay below to trigger the dynamic cozy wiki
-                              search!
-                            </span>
-                          </div>
-
-                          {/* Beautifully centered clean typewriter paragraphs */}
-                          <div
-                            className={`flex flex-col gap-4 select-text border-t pt-6 text-[15px] leading-relaxed ${theme.bodyFont}`}
+                            className={`flex flex-col gap-4 select-text border-t pt-6 text-base leading-relaxed ${theme.bodyFont}`}
                             style={{
                               borderTopColor: `${theme.accentColorRaw}33`,
-                              color: theme.accentColorRaw,
                             }}
                           >
                             {finalRev.paragraphs.map((p, index) => (
                               <p
                                 key={index}
-                                className="text-justify mb-2 leading-relaxed whitespace-pre-line"
+                                className="text-left mb-2 leading-relaxed whitespace-pre-line"
                               >
                                 {p}
                               </p>
@@ -2840,13 +2921,13 @@ export default function App() {
                           </div>
 
                           <div
-                            className="border-t pt-5 flex justify-between items-center font-mono text-[9px] text-stone-400 select-none mt-4 font-bold"
+                            className="border-t pt-5 flex flex-wrap justify-between items-center gap-2 font-mono text-[11px] select-none mt-4 font-bold"
                             style={{
                               borderTopColor: `${theme.accentColorRaw}15`,
                             }}
                           >
                             <span>WRITTEN BY JOE // COZY BLOGGER</span>
-                            <span style={{ color: theme.accentColorRaw }}>
+                            <span>
                               COZY PRESS v2.5 //{" "}
                               {theme.themeName.split(" // ")[0]}
                             </span>
@@ -2879,68 +2960,71 @@ export default function App() {
                   <span className="text-[10px] font-mono text-stone-400 tracking-wider block uppercase font-bold">
                     WATCHLIST & WISHLIST
                   </span>
-                  <h3 className="font-display font-black text-xl uppercase tracking-tight text-stone-100">
+                  <h2 className="font-display font-black text-xl uppercase tracking-tight text-stone-100">
                     {activeSection === "upcoming-games"
                       ? "Up and Coming Games"
                       : activeSection === "upcoming-shows"
                         ? "Up and Coming TV Shows"
                         : "Up and Coming Movies"}
-                  </h3>
+                  </h2>
                 </div>
               </div>
 
               {/* SEARCH CONTAINER */}
-              <div className="bg-[#FCF6E5] border-3 border-stone-950 rounded-3xl p-5 flex flex-col gap-4 shadow-[6px_6px_0px_0px_#09090b] hover:shadow-[6px_6px_0px_0px_#facc15] hover:border-yellow-400 text-stone-900 transition-all duration-300">
-                <span className="font-pressstart text-[8px] text-[#ef4444] block select-none uppercase tracking-widest">
-                  Search & Track Upcoming{" "}
-                  {activeSection === "upcoming-games"
-                    ? "Games"
-                    : activeSection === "upcoming-shows"
-                      ? "Shows"
-                      : "Movies"}
-                </span>
+              {SHOW_DEV_TOOLS && (
+                <div className="bg-[#FCF6E5] border-3 border-stone-950 rounded-3xl p-5 flex flex-col gap-4 shadow-[6px_6px_0px_0px_#09090b] hover:shadow-[6px_6px_0px_0px_#facc15] hover:border-yellow-400 text-stone-900 transition-all duration-300">
+                  <span className="font-pressstart text-[8px] text-[#ef4444] block select-none uppercase tracking-widest">
+                    Search & Track Upcoming{" "}
+                    {activeSection === "upcoming-games"
+                      ? "Games"
+                      : activeSection === "upcoming-shows"
+                        ? "Shows"
+                        : "Movies"}
+                  </span>
 
-                <form
-                  onSubmit={handleSearchUpcoming}
-                  className="flex flex-col sm:flex-row gap-3 items-center w-full"
-                >
-                  <div className="relative w-full flex items-center gap-2">
-                    <div className="relative flex-1 group">
-                      <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-stone-500 transition-colors duration-300 group-hover:text-[#ef4444] group-focus-within:text-[#ef4444] pointer-events-none z-10" />
-                      <input
-                        placeholder={
-                          activeSection === "upcoming-games"
-                            ? "Search an upcoming game (e.g. GTA VI, Metroid Prime 4)..."
-                            : activeSection === "upcoming-shows"
-                              ? "Search an upcoming TV show (e.g. Severance Season 2, Stranger Things 5)..."
-                              : "Search an upcoming movie (e.g. Dune Part 3, Batman Part II)..."
-                        }
-                        value={upcomingQuery}
-                        onChange={(e) => setUpcomingQuery(e.target.value)}
-                        className="w-full text-xs font-mono pl-10 pr-4 py-3 bg-white border-2 border-stone-300 rounded-xl text-stone-900 placeholder-stone-500 focus:outline-none focus:ring-0 transition-all duration-150 hover:bg-stone-50 hover:border-stone-400 focus:bg-white focus:border-[#ef4444]"
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={isSearchingUpcoming || !upcomingQuery.trim()}
-                    className="w-full sm:w-auto px-6 py-3 border-3 text-[10px] font-pressstart uppercase tracking-widest rounded-xl shrink-0 transition-all cursor-pointer flex items-center justify-center gap-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-40 disabled:cursor-not-allowed bg-[#ef4444] border-stone-950 text-black shadow-[4px_4px_0px_0px_#09090b] hover:border-blue-600 hover:shadow-[4px_4px_0px_0px_#2563eb] hover:bg-[#ef4444]"
+                  <form
+                    onSubmit={handleSearchUpcoming}
+                    className="flex flex-col sm:flex-row gap-3 items-center w-full"
                   >
-                    {isSearchingUpcoming ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-black" />
-                    ) : (
-                      <Play className="w-3.5 h-3.5 fill-black text-black" />
-                    )}
-                    <span className="text-black">
-                      {isSearchingUpcoming ? "SEARCHING" : "PLAY"}
-                    </span>
-                  </button>
-                </form>
-              </div>
+                    <div className="relative w-full flex items-center gap-2">
+                      <div className="relative flex-1 group">
+                        <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-stone-500 transition-colors duration-300 group-hover:text-[#ef4444] group-focus-within:text-[#ef4444] pointer-events-none z-10" />
+                        <input
+                          aria-label="Search for an upcoming title"
+                          placeholder={
+                            activeSection === "upcoming-games"
+                              ? "Search an upcoming game (e.g. GTA VI, Metroid Prime 4)..."
+                              : activeSection === "upcoming-shows"
+                                ? "Search an upcoming TV show (e.g. Severance Season 2, Stranger Things 5)..."
+                                : "Search an upcoming movie (e.g. Dune Part 3, Batman Part II)..."
+                          }
+                          value={upcomingQuery}
+                          onChange={(e) => setUpcomingQuery(e.target.value)}
+                          className="w-full text-xs font-mono pl-10 pr-4 py-3 bg-white border-2 border-stone-300 rounded-xl text-stone-900 placeholder-stone-500 focus:outline-none focus:ring-0 transition-all duration-150 hover:bg-stone-50 hover:border-stone-400 focus:bg-white focus:border-[#ef4444]"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isSearchingUpcoming || !upcomingQuery.trim()}
+                      className="w-full sm:w-auto px-6 py-3 border-3 text-[10px] font-pressstart uppercase tracking-widest rounded-xl shrink-0 transition-all cursor-pointer flex items-center justify-center gap-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-40 disabled:cursor-not-allowed bg-[#ef4444] border-stone-950 text-black shadow-[4px_4px_0px_0px_#09090b] hover:border-blue-600 hover:shadow-[4px_4px_0px_0px_#2563eb] hover:bg-[#ef4444]"
+                    >
+                      {isSearchingUpcoming ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-black" />
+                      ) : (
+                        <Play className="w-3.5 h-3.5 fill-black text-black" />
+                      )}
+                      <span className="text-black">
+                        {isSearchingUpcoming ? "SEARCHING" : "PLAY"}
+                      </span>
+                    </button>
+                  </form>
+                </div>
+              )}
 
               {/* RETRO LOADER */}
-              {isSearchingUpcoming && (
+              {SHOW_DEV_TOOLS && isSearchingUpcoming && (
                 <div className="flex flex-col items-center justify-center p-8 border-3 border-stone-950 rounded-3xl bg-[#FCF6E5] shadow-[6px_6px_0px_0px_#09090b]">
                   <Loader2 className="w-8 h-8 animate-spin text-[#ef4444] mb-3" />
                   <span className="font-mono text-xs font-bold text-stone-700 uppercase tracking-widest animate-pulse">
@@ -2950,7 +3034,7 @@ export default function App() {
               )}
 
               {/* FOUND SPOTLIGHT PREVIEW */}
-              {upcomingPreview && (
+              {SHOW_DEV_TOOLS && upcomingPreview && (
                 <div className="bg-white text-stone-900 border-3 border-stone-950 rounded-3xl p-6 shadow-[6px_6px_0px_0px_#09090b] flex flex-col md:flex-row gap-6 relative overflow-hidden">
                   {upcomingPreview.imageUrl && (
                     <div className="w-28 h-40 shrink-0 border-2 border-stone-950 rounded-xl overflow-hidden shadow-[3px_3px_0px_0px_#000] self-center md:self-start">
@@ -2969,15 +3053,10 @@ export default function App() {
                         <span className="text-[9px] font-mono font-bold uppercase text-[#D06F52] bg-stone-100 px-2 py-0.5 border-2 border-stone-950 rounded-lg">
                           RELEASE: {upcomingPreview.releaseYear}
                         </span>
-                        <h4 className="font-display font-black text-lg md:text-xl uppercase mt-1 leading-tight">
+                        <h3 className="font-display font-black text-lg md:text-xl uppercase mt-1 leading-tight">
                           {upcomingPreview.title}
-                        </h4>
+                        </h3>
                       </div>
-                      {activeSection !== "upcoming-games" && (
-                        <div className="bg-red-50 border-2 border-red-200 px-3 py-1 rounded-xl shadow-[2px_2px_0px_0px_#EF4444] text-xs font-mono font-bold text-red-600 flex items-center gap-1 select-none">
-                          🍅 {upcomingPreview.rottenTomatoes || "92%"}
-                        </div>
-                      )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-stone-600">
@@ -3049,7 +3128,11 @@ export default function App() {
                 if (currentList.length === 0) return null;
 
                 return (
-                  <div className="mt-4 border-t-2 border-stone-800 pt-6">
+                  <div
+                    className={
+                      SHOW_DEV_TOOLS ? "mt-4 border-t-2 border-stone-800 pt-6" : ""
+                    }
+                  >
                     <span className="font-mono text-xs font-bold text-stone-300 uppercase block mb-4 select-none">
                       My Live Upcoming List ({currentList.length})
                     </span>
@@ -3078,7 +3161,7 @@ export default function App() {
                         return (
                           <div
                             key={item.id}
-                            className={`bg-white text-stone-900 border-3 border-stone-950 rounded-2xl p-5 transition-all relative flex gap-4 ${rotationClass}`}
+                            className={`bg-white text-stone-900 border-3 border-stone-950 rounded-2xl p-5 transition-all relative flex flex-col sm:flex-row gap-4 ${rotationClass}`}
                             style={{
                               boxShadow: `4px 4px 0px 0px ${shadowColor}`,
                             }}
@@ -3096,49 +3179,53 @@ export default function App() {
 
                             <div className="flex-1 min-w-0 flex flex-col gap-1.5 text-left">
                               <div className="flex items-center justify-between gap-1 select-none">
-                                <span className="font-mono text-[8px] font-bold uppercase text-[#D06F52] bg-stone-100 px-1.5 py-0.5 border-2 border-stone-950 rounded-md">
+                                <span className="font-mono text-xs font-bold uppercase text-[#8F3A20] bg-stone-100 px-1.5 py-0.5 border-2 border-stone-950 rounded-md">
                                   {item.releaseYear}
                                 </span>
-                                {activeSection !== "upcoming-games" && (
-                                  <span className="font-mono text-[10px] text-red-600 font-black flex items-center gap-1 bg-red-50 border-2 border-red-100 px-2 py-0.5 rounded-full">
-                                    🍅{" "}
-                                    {item.rottenTomatoes ||
-                                      item.hypeScore ||
-                                      "92%"}
-                                  </span>
-                                )}
+                                {/* Only a real Rotten Tomatoes score gets a tomato. */}
+                                {activeSection !== "upcoming-games" &&
+                                  item.rottenTomatoes && (
+                                    <span className="font-mono text-xs text-red-800 font-black flex items-center gap-1 bg-red-50 border-2 border-red-100 px-2 py-0.5 rounded-full">
+                                      🍅 {item.rottenTomatoes}
+                                    </span>
+                                  )}
                               </div>
 
-                              <h5 className="font-display font-black text-sm text-stone-900 leading-tight uppercase truncate">
+                              <h3 className="font-display font-black text-base text-stone-900 leading-tight uppercase break-words">
                                 {item.title}
-                              </h5>
+                              </h3>
 
-                              <div className="text-[10px] font-mono text-stone-500 leading-tight">
-                                <span className="block truncate">
+                              <div className="text-xs font-mono text-stone-600 leading-snug">
+                                <span className="block break-words">
                                   <strong>By:</strong> {item.developer}
                                 </span>
-                                <span className="block truncate">
-                                  <strong>On:</strong> {item.platforms}
+                                <span className="block break-words">
+                                  <strong>
+                                    {activeSection === "upcoming-games"
+                                      ? "On:"
+                                      : "Cast:"}
+                                  </strong>{" "}
+                                  {item.platforms}
                                 </span>
                               </div>
 
-                              <p className="font-sans text-[11px] leading-relaxed text-stone-500 line-clamp-2 italic mb-1.5">
+                              <p className="font-sans text-sm leading-relaxed text-stone-700 italic mb-1.5">
                                 "{item.synopsis}"
                               </p>
 
                               {item.notes && (
                                 <div className="border-t border-dashed border-stone-300 pt-1.5 mt-1">
-                                  <span className="font-mono text-[8px] text-[#D06F52] font-black block select-none uppercase">
+                                  <span className="font-mono text-[11px] text-[#8F3A20] font-black block select-none uppercase">
                                     📝 MY HYPE NOTE
                                   </span>
-                                  <p className="font-sans text-[11px] text-stone-800 leading-normal bg-[#FCF6E5] p-2 rounded-lg border border-stone-200 mt-1">
+                                  <p className="font-sans text-sm text-stone-800 leading-normal bg-[#FCF6E5] p-2 rounded-lg border border-stone-200 mt-1">
                                     {item.notes}
                                   </p>
                                 </div>
                               )}
 
                               {/* DELETE BUTTON - ADMIN ONLY */}
-                              {SHOW_DESK && showAdmin && (
+                              {SHOW_DEV_TOOLS && showAdmin && (
                                 <button
                                   onClick={() =>
                                     handleDeleteUpcomingItem(
@@ -3165,35 +3252,35 @@ export default function App() {
         </main>
 
         {/* 5. FOOTER */}
-        <footer className="border-t border-stone-200 pt-6 text-center font-mono text-[10px] text-stone-400 select-none flex flex-col gap-1.5 pb-8 font-bold">
-          <div className="flex justify-center items-center gap-2 select-text">
+        <footer className="border-t border-stone-200 pt-6 text-center font-mono text-xs text-white select-none flex flex-col gap-1.5 pb-8 font-bold">
+          <div className="flex flex-wrap justify-center items-center gap-2 select-text">
             <span>KOOL-AID</span>
             <span>•</span>
             <span>All Rights Reserved</span>
             <span>•</span>
             <span>{new Date().getFullYear()}</span>
-            {SHOW_DESK && (
+            {SHOW_DEV_TOOLS && (
               <>
                 <span>•</span>
                 <button
                   onClick={() => setShowAdmin(!showAdmin)}
-                  className="text-[#D06F52] hover:text-[#b75d42] hover:underline cursor-pointer bg-transparent border-none p-0 font-bold font-mono text-[10px] uppercase ml-1"
+                  className="min-h-11 text-white hover:underline cursor-pointer bg-transparent border-none p-0 font-bold font-mono text-xs uppercase ml-1"
                 >
                   [{showAdmin ? "Close Desk" : "Desk"}]
                 </button>
               </>
             )}
           </div>
-          <div className="text-[9px] text-stone-400">
+          <div className="text-[11px]">
             Powered by Gemini AI Search Grounding & Antigravity Core
           </div>
-          <div className="text-[9px] text-stone-400">
+          <div className="text-[11px]">
             TV posters from{" "}
             <a
               href="https://www.tvmaze.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline"
+              className="inline-flex items-center min-h-11 px-2 underline"
             >
               TVmaze
             </a>
@@ -3379,12 +3466,12 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <footer className="py-6 text-center font-mono text-[10px] uppercase tracking-widest text-stone-200 font-bold">
-        <a href="/about/" className="hover:text-[#EF4444]">About</a>
+      <footer className="py-4 text-center font-mono text-xs uppercase tracking-widest text-white font-bold">
+        <a href="/about/" className="inline-flex items-center min-h-11 px-2 hover:underline">About</a>
         {" // "}
-        <a href="/contact/" className="hover:text-[#EF4444]">Contact</a>
+        <a href="/contact/" className="inline-flex items-center min-h-11 px-2 hover:underline">Contact</a>
         {" // "}
-        <a href="/terms/" className="hover:text-[#EF4444]">Terms</a>
+        <a href="/terms/" className="inline-flex items-center min-h-11 px-2 hover:underline">Terms</a>
       </footer>
     </div>
   );

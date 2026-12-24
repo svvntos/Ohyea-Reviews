@@ -193,7 +193,7 @@ export function staticPage(path) {
 <link rel="canonical" href="${SITE.url}${path}" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="alternate" type="text/markdown" href="${path}index.md" />
-<style>body{font:16px/1.6 system-ui,sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem;background:#09090b;color:#fcf6e5}a{color:#ef4444}</style>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem;background:#09090b;color:#fcf6e5}a{color:#ef4444}nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 .25rem}</style>
 </head>
 <body>
 <header>${nav()}</header>

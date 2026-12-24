@@ -81,6 +81,7 @@ export const KoolAidMascot = ({
       }}
     >
       <svg
+        aria-hidden="true"
         viewBox="0 0 24 24"
         width="100%"
         height="100%"
