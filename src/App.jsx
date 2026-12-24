@@ -876,16 +876,6 @@ export default function App() {
       });
       const data = await response.json();
       if (data.title) {
-        let parsedRT = "92%";
-        if (data.rating) {
-          const numMatch = data.rating.match(/([\d.]+)/);
-          if (numMatch) {
-            const val = parseFloat(numMatch[1]);
-            if (val <= 5) parsedRT = Math.round((val / 5) * 100) + "%";
-            else if (val <= 10) parsedRT = Math.round((val / 10) * 100) + "%";
-            else if (val <= 100) parsedRT = Math.round(val) + "%";
-          }
-        }
         setUpcomingPreview({
           id: "up_temp",
           title: data.title,
@@ -897,7 +887,6 @@ export default function App() {
           imageUrl: data.imageUrl || undefined,
           developer: data.developer || "N/A",
           hypeScore: data.rating || "9.0/10",
-          rottenTomatoes: parsedRT,
         });
       } else {
         alert("Could not find any results for that title. Try another search!");
@@ -925,7 +914,6 @@ export default function App() {
       imageUrl: upcomingPreview.imageUrl,
       developer: upcomingPreview.developer,
       hypeScore: upcomingPreview.hypeScore,
-      rottenTomatoes: upcomingPreview.rottenTomatoes,
       notes: upcomingNote.trim() || undefined,
     };
 
@@ -2923,11 +2911,6 @@ export default function App() {
                           {upcomingPreview.title}
                         </h4>
                       </div>
-                      {activeSection !== "upcoming-games" && (
-                        <div className="bg-red-50 border-2 border-red-200 px-3 py-1 rounded-xl shadow-[2px_2px_0px_0px_#EF4444] text-xs font-mono font-bold text-red-600 flex items-center gap-1 select-none">
-                          🍅 {upcomingPreview.rottenTomatoes || "92%"}
-                        </div>
-                      )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-stone-600">
@@ -3049,14 +3032,13 @@ export default function App() {
                                 <span className="font-mono text-[8px] font-bold uppercase text-[#D06F52] bg-stone-100 px-1.5 py-0.5 border-2 border-stone-950 rounded-md">
                                   {item.releaseYear}
                                 </span>
-                                {activeSection !== "upcoming-games" && (
-                                  <span className="font-mono text-[10px] text-red-600 font-black flex items-center gap-1 bg-red-50 border-2 border-red-100 px-2 py-0.5 rounded-full">
-                                    🍅{" "}
-                                    {item.rottenTomatoes ||
-                                      item.hypeScore ||
-                                      "92%"}
-                                  </span>
-                                )}
+                                {/* Only a real Rotten Tomatoes score gets a tomato. */}
+                                {activeSection !== "upcoming-games" &&
+                                  item.rottenTomatoes && (
+                                    <span className="font-mono text-xs text-red-800 font-black flex items-center gap-1 bg-red-50 border-2 border-red-100 px-2 py-0.5 rounded-full">
+                                      🍅 {item.rottenTomatoes}
+                                    </span>
+                                  )}
                               </div>
 
                               <h5 className="font-display font-black text-sm text-stone-900 leading-tight uppercase truncate">
@@ -3068,7 +3050,12 @@ export default function App() {
                                   <strong>By:</strong> {item.developer}
                                 </span>
                                 <span className="block truncate">
-                                  <strong>On:</strong> {item.platforms}
+                                  <strong>
+                                    {activeSection === "upcoming-games"
+                                      ? "On:"
+                                      : "Cast:"}
+                                  </strong>{" "}
+                                  {item.platforms}
                                 </span>
                               </div>
 
