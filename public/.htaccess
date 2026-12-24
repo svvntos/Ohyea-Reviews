@@ -20,3 +20,25 @@ AddType "text/plain; charset=utf-8" .txt
   # Responses differ by Accept, so caches must key on it.
   Header merge Vary Accept
 </IfModule>
+
+# Security headers. "always" also covers error pages and redirects.
+<IfModule mod_headers.c>
+  # Browsers must trust our file types instead of guessing them.
+  Header always set X-Content-Type-Options "nosniff"
+  # Other sites only learn our domain, not the exact page.
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # No other site may show ours inside a frame. (Frames we embed still work.)
+  Header always set X-Frame-Options "DENY"
+  # Turn off device features we never use. The YouTube player's own features
+  # (autoplay, fullscreen, picture-in-picture and so on) are left alone.
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), display-capture=()"
+  # Browsers remember to use HTTPS for one week (604800 seconds). Raise it later
+  # once HTTPS has proven steady; browsers can't be told to forget it over HTTP.
+  Header always set Strict-Transport-Security "max-age=604800"
+  # Trial policy: Report-Only blocks nothing, it only logs in the browser console.
+  # Hostinger sends its own Content-Security-Policy (upgrade-insecure-requests).
+  # This is a different header, so that one stays in force. Before making this
+  # one real, add upgrade-insecure-requests to it so it isn't lost.
+  # Adding posters from a new image host? List the host under img-src.
+  Header always set Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://shared.fastly.steamstatic.com https://m.media-amazon.com https://static.tvmaze.com https://upload.wikimedia.org; connect-src 'self'; frame-src https://www.youtube.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+</IfModule>
