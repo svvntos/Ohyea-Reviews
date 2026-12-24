@@ -2127,7 +2127,7 @@ export default function App() {
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-500 transition-colors duration-300 group-hover:text-[#ef4444] group-focus-within:text-[#ef4444] pointer-events-none z-10" />
               <input
                 aria-label="Search done reviews by title or content"
-                placeholder="Title or keyword"
+                placeholder="Search"
                 value={reviewsSearchQuery}
                 onChange={(e) => setReviewsSearchQuery(e.target.value)}
                 className="w-full text-base lg:text-sm font-mono pl-10 pr-4 py-3 bg-white border-2 border-stone-300 rounded-xl text-stone-900 placeholder-stone-500 focus:outline-none focus:ring-0 transition-all duration-150 hover:bg-stone-50 hover:border-stone-400 focus:bg-white focus:border-[#ef4444]"
@@ -2241,7 +2241,7 @@ export default function App() {
                   : "#1c1917",
               borderColor: "#09090b",
             }}
-            className={`px-4 py-3.5 font-display font-black text-xs uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
+            className={`px-4 lg:px-3 py-3.5 font-display font-black text-xs uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
               activeSection === "reviews"
                 ? "text-stone-950"
                 : "text-stone-300 hover:text-white hover:bg-stone-800"
@@ -2263,7 +2263,7 @@ export default function App() {
                   : "#1c1917",
               borderColor: "#09090b",
             }}
-            className={`px-4 py-3.5 font-display font-black text-xs uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
+            className={`px-4 lg:px-3 py-3.5 font-display font-black text-xs uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
               activeSection === "upcoming-games"
                 ? "text-stone-950"
                 : "text-stone-300 hover:text-white hover:bg-stone-800"
@@ -2285,7 +2285,7 @@ export default function App() {
                   : "#1c1917",
               borderColor: "#09090b",
             }}
-            className={`px-4 py-3.5 font-display font-black text-xs uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
+            className={`px-4 lg:px-3 py-3.5 font-display font-black text-xs uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
               activeSection === "upcoming-shows"
                 ? "text-stone-950"
                 : "text-stone-300 hover:text-white hover:bg-stone-800"
@@ -2307,7 +2307,7 @@ export default function App() {
                   : "#1c1917",
               borderColor: "#09090b",
             }}
-            className={`px-4 py-3.5 font-display font-black text-xs uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
+            className={`px-4 lg:px-3 py-3.5 font-display font-black text-xs uppercase tracking-wider border-3 rounded-2xl transition-all cursor-pointer shadow-[4px_4px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-1.5 shrink-0 ${
               activeSection === "upcoming-movies"
                 ? "text-stone-950"
                 : "text-stone-300 hover:text-white hover:bg-stone-800"
